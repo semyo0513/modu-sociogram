@@ -1,0 +1,313 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<!-- Apps Script 연결 (GitHub Pages 용) -->
+<script src="js/config.js"></script>
+<script src="js/gas-bridge.js"></script>
+<title>교사 회원가입 및 로그인 - 모두의 학급 관계망</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<!-- Tailwind CSS & FontAwesome -->
+<script src="https://cdn.tailwindcss.com"></script>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+<!-- Google Fonts -->
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Gowun+Dodum&family=Noto+Sans+KR:wght@300;400;500;700&display=swap" rel="stylesheet">
+<script>
+tailwind.config = {
+theme: {
+extend: {
+fontFamily: {
+dodum: ['"Gowun Dodum"', 'sans-serif'],
+sans: ['"Noto Sans KR"', 'sans-serif']
+}
+}
+}
+}
+</script>
+<style>
+body {
+font-family: 'Gowun Dodum', sans-serif;
+background: linear-gradient(135deg, #FFF6E9 0%, #FFE5EC 40%, #EDE9FE 100%);
+min-height: 100vh;
+}
+.login-card {
+background: rgba(255, 255, 255, 0.95);
+backdrop-filter: blur(16px);
+box-shadow: 0 25px 50px -12px rgba(255, 120, 73, 0.18), 0 10px 25px -5px rgba(0, 0, 0, 0.04);
+}
+.auth-tab.active {
+border-color: #FF7849;
+color: #EA580C;
+font-weight: 700;
+border-bottom-width: 2px;
+}
+</style>
+</head>
+<body class="flex items-center justify-center p-4">
+<div class="login-card max-w-md w-full rounded-3xl p-6 sm:p-8 border border-white/80 shadow-2xl my-6">
+<!-- Header Icon -->
+<div class="text-center mb-5">
+<div class="w-14 h-14 rounded-3xl bg-gradient-to-tr from-orange-400 to-rose-400 text-white flex items-center justify-center text-2xl mx-auto shadow-md shadow-orange-200 mb-2">
+👩‍🏫
+</div>
+<h2 class="text-xl sm:text-2xl font-bold text-slate-800">선생님 전용 교무실</h2>
+<p class="text-xs text-slate-400 mt-1">회원가입 후 본인의 담당 학급만 독립적으로 관리하세요</p>
+</div>
+<!-- Mode Selector Tabs: [교사 로그인] / [교사 회원가입] / [슈퍼 관리자] -->
+<div class="flex border-b border-slate-200 mb-5 text-xs text-center font-medium text-slate-500">
+<button type="button" onclick="switchMode('teacher-login')" id="tab-teacher-login" class="auth-tab active flex-1 py-2.5 transition">
+교사 로그인
+</button>
+<button type="button" onclick="switchMode('teacher-signup')" id="tab-teacher-signup" class="auth-tab flex-1 py-2.5 transition">
+교사 회원가입
+</button>
+<button type="button" onclick="switchMode('super-login')" id="tab-super-login" class="auth-tab flex-1 py-2.5 transition text-purple-600">
+슈퍼 관리자
+</button>
+</div>
+<!-- Alert Box -->
+<div id="authAlertBox" class="hidden mb-4 p-3 rounded-xl text-xs font-semibold"></div>
+<!-- FORM 1: Teacher Login -->
+<form id="formTeacherLogin" onsubmit="handleTeacherLogin(event)" class="space-y-3.5">
+<div>
+<label class="block text-xs font-bold text-slate-600 mb-1">교사 아이디</label>
+<input type="text" id="loginTeacherId" placeholder="아이디 입력 (예: teacher1)" required class="w-full bg-slate-50 border border-slate-200 rounded-xl py-2.5 px-3.5 text-xs focus:ring-2 focus:ring-orange-400 focus:outline-none">
+</div>
+<div>
+<label class="block text-xs font-bold text-slate-600 mb-1">비밀번호</label>
+<input type="password" id="loginTeacherPw" placeholder="비밀번호 입력" required class="w-full bg-slate-50 border border-slate-200 rounded-xl py-2.5 px-3.5 text-xs focus:ring-2 focus:ring-orange-400 focus:outline-none">
+</div>
+<div class="pt-2">
+<button type="submit" id="btnTeacherLoginSubmit" class="w-full py-3 rounded-2xl bg-gradient-to-r from-orange-400 to-rose-400 hover:from-orange-500 hover:to-rose-500 text-white font-bold text-xs sm:text-sm shadow-md shadow-orange-300/40 transition flex items-center justify-center gap-1.5">
+<i class="fa-solid fa-right-to-bracket"></i>
+<span>내 학급 대시보드로 로그인</span>
+</button>
+</div>
+<p class="text-center text-[11px] text-slate-400 pt-1">
+아직 계정이 없으신가요? <button type="button" onclick="switchMode('teacher-signup')" class="text-orange-600 font-bold underline">교사 회원가입</button>
+</p>
+</form>
+<!-- FORM 2: Teacher Sign-Up -->
+<form id="formTeacherSignup" onsubmit="handleTeacherSignup(event)" class="hidden space-y-3">
+<div class="grid grid-cols-2 gap-2">
+<div>
+<label class="block text-xs font-bold text-slate-600 mb-1">교사 성함 (필수)</label>
+<input type="text" id="regTeacherName" placeholder="예: 박선생님" required class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs focus:ring-2 focus:ring-orange-400 focus:outline-none">
+</div>
+<div>
+<label class="block text-xs font-bold text-slate-600 mb-1">아이디 (영문/숫자)</label>
+<input type="text" id="regTeacherId" placeholder="예: teacher3" required class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs focus:ring-2 focus:ring-orange-400 focus:outline-none">
+</div>
+</div>
+<div>
+<label class="block text-xs font-bold text-slate-600 mb-1">비밀번호 (필수)</label>
+<input type="password" id="regPassword" placeholder="비밀번호 설정" required class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs focus:ring-2 focus:ring-orange-400 focus:outline-none">
+</div>
+<div class="grid grid-cols-2 gap-2">
+<div>
+<label class="block text-xs font-bold text-slate-600 mb-1">담당 학급명 (필수)</label>
+<input type="text" id="regClassName" placeholder="예: 3학년 2반, 들꽃반" required class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs focus:ring-2 focus:ring-orange-400 focus:outline-none">
+</div>
+<div>
+<label class="block text-xs font-bold text-slate-600 mb-1">학년</label>
+<input type="text" id="regGrade" placeholder="예: 3학년" class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs focus:ring-2 focus:ring-orange-400 focus:outline-none">
+</div>
+</div>
+<div>
+<label class="block text-xs font-bold text-slate-600 mb-1">연락처/이메일 (선택)</label>
+<input type="email" id="regEmail" placeholder="teacher@school.kr" class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs focus:ring-2 focus:ring-orange-400 focus:outline-none">
+</div>
+<div class="pt-2">
+<button type="submit" id="btnTeacherSignupSubmit" class="w-full py-3 rounded-2xl bg-gradient-to-r from-emerald-500 to-teal-500 hover:from-emerald-600 hover:to-teal-600 text-white font-bold text-xs sm:text-sm shadow-md shadow-emerald-200 transition flex items-center justify-center gap-1.5">
+<i class="fa-solid fa-user-plus"></i>
+<span>교사 회원가입 완료</span>
+</button>
+</div>
+<p class="text-center text-[11px] text-slate-400 pt-1">
+이미 계정이 있으신가요? <button type="button" onclick="switchMode('teacher-login')" class="text-orange-600 font-bold underline">로그인하기</button>
+</p>
+</form>
+<!-- FORM 3: Super Admin Login -->
+<form id="formSuperLogin" onsubmit="handleSuperLogin(event)" class="hidden space-y-3.5">
+<div>
+<label class="block text-xs font-bold text-slate-600 mb-1">슈퍼 관리자 마스터 비밀번호</label>
+<input type="password" id="loginSuperPw" placeholder="슈퍼 관리자 암호 입력" required class="w-full bg-slate-50 border border-slate-200 rounded-xl py-2.5 px-3.5 text-xs focus:ring-2 focus:ring-purple-400 focus:outline-none">
+</div>
+<div class="pt-2">
+<button type="submit" id="btnSuperLoginSubmit" class="w-full py-3 rounded-2xl bg-gradient-to-r from-purple-600 to-indigo-600 hover:from-purple-700 hover:to-indigo-700 text-white font-bold text-xs sm:text-sm shadow-md shadow-purple-200 transition flex items-center justify-center gap-1.5">
+<i class="fa-solid fa-wand-magic-sparkles"></i>
+<span>슈퍼 관리자 AI 허브로 이동</span>
+</button>
+</div>
+<p class="text-center text-[11px] text-slate-400 pt-1">
+전체 교사 계정 및 AI API Key 통합 관리
+</p>
+</form>
+<div class="text-center pt-5 mt-5 border-t border-slate-100">
+<button onclick="safeGoStudent()" class="text-xs text-slate-400 hover:text-orange-600 transition flex items-center justify-center gap-1 mx-auto">
+<i class="fa-solid fa-arrow-left"></i>
+<span>학생 설문 화면으로 돌아가기</span>
+</button>
+</div>
+</div>
+<script>
+let currentMode = 'teacher-login';
+function switchMode(mode) {
+currentMode = mode;
+hideAlert();
+['teacher-login', 'teacher-signup', 'super-login'].forEach(m => {
+document.getElementById(`tab-${m}`).classList.remove('active');
+});
+document.getElementById(`tab-${mode}`).classList.add('active');
+document.getElementById('formTeacherLogin').classList.add('hidden');
+document.getElementById('formTeacherSignup').classList.add('hidden');
+document.getElementById('formSuperLogin').classList.add('hidden');
+if (mode === 'teacher-login') {
+document.getElementById('formTeacherLogin').classList.remove('hidden');
+document.getElementById('loginTeacherId').focus();
+} else if (mode === 'teacher-signup') {
+document.getElementById('formTeacherSignup').classList.remove('hidden');
+document.getElementById('regTeacherName').focus();
+} else if (mode === 'super-login') {
+document.getElementById('formSuperLogin').classList.remove('hidden');
+document.getElementById('loginSuperPw').focus();
+}
+}
+// 1. Teacher Login Handler
+function handleTeacherLogin(e) {
+e.preventDefault();
+const teacherId = document.getElementById('loginTeacherId').value.trim();
+const password = document.getElementById('loginTeacherPw').value;
+const submitBtn = document.getElementById('btnTeacherLoginSubmit');
+submitBtn.disabled = true;
+submitBtn.innerHTML = '<i class="fa-solid fa-spinner fa-spin mr-1"></i> 로그인 중...';
+hideAlert();
+if (typeof google !== 'undefined' && google.script && google.script.run) {
+google.script.run
+.withSuccessHandler(res => {
+// 세션 토큰만 보관하고 이동합니다. (비밀번호는 주소·저장소 어디에도 남기지 않음)
+try {
+MODU.saveLogin(res, 'teacher');
+MODU.go('admin');
+} catch (err) {
+showAlert(err.message, 'error');
+submitBtn.disabled = false;
+submitBtn.innerHTML = '<i class="fa-solid fa-right-to-bracket"></i><span>내 학급 대시보드로 로그인</span>';
+}
+})
+.withFailureHandler(err => {
+showAlert(err.message || "로그인 실패", 'error');
+submitBtn.disabled = false;
+submitBtn.innerHTML = '<i class="fa-solid fa-right-to-bracket"></i><span>내 학급 대시보드로 로그인</span>';
+})
+.loginTeacherAccount(teacherId, password);
+} else {
+showAlert("서버 연결 설정(js/config.js)을 확인해 주세요.", 'error');
+submitBtn.disabled = false;
+}
+}
+// 2. Teacher Sign-Up Handler
+function handleTeacherSignup(e) {
+e.preventDefault();
+const payload = {
+teacherName: document.getElementById('regTeacherName').value.trim(),
+teacherId: document.getElementById('regTeacherId').value.trim(),
+password: document.getElementById('regPassword').value,
+initialClassName: document.getElementById('regClassName').value.trim(),
+grade: document.getElementById('regGrade').value.trim(),
+email: document.getElementById('regEmail').value.trim()
+};
+const submitBtn = document.getElementById('btnTeacherSignupSubmit');
+submitBtn.disabled = true;
+submitBtn.innerHTML = '<i class="fa-solid fa-spinner fa-spin mr-1"></i> 가입 처리 중...';
+hideAlert();
+if (typeof google !== 'undefined' && google.script && google.script.run) {
+google.script.run
+.withSuccessHandler(res => {
+alert(res.message);
+// 가입 성공 시 로그인 폼으로 자동 채움 전환
+switchMode('teacher-login');
+document.getElementById('loginTeacherId').value = payload.teacherId;
+document.getElementById('loginTeacherPw').value = payload.password;
+showAlert("회원가입이 완료되었습니다. 로그인 버튼을 누르세요!", 'success');
+submitBtn.disabled = false;
+submitBtn.innerHTML = '<i class="fa-solid fa-user-plus"></i><span>교사 회원가입 완료</span>';
+})
+.withFailureHandler(err => {
+showAlert(err.message, 'error');
+submitBtn.disabled = false;
+submitBtn.innerHTML = '<i class="fa-solid fa-user-plus"></i><span>교사 회원가입 완료</span>';
+})
+.registerTeacher(payload);
+} else {
+setTimeout(() => {
+alert(`[로컬 테스트] ${payload.teacherName} 선생님 가입 성공`);
+switchMode('teacher-login');
+document.getElementById('loginTeacherId').value = payload.teacherId;
+document.getElementById('loginTeacherPw').value = payload.password;
+showAlert("회원가입 완료! 로그인 버튼을 누르세요.", 'success');
+submitBtn.disabled = false;
+submitBtn.innerHTML = '<i class="fa-solid fa-user-plus"></i><span>교사 회원가입 완료</span>';
+}, 400);
+}
+}
+// 3. Super Admin Login Handler
+function handleSuperLogin(e) {
+e.preventDefault();
+const password = document.getElementById('loginSuperPw').value;
+const submitBtn = document.getElementById('btnSuperLoginSubmit');
+submitBtn.disabled = true;
+submitBtn.innerHTML = '<i class="fa-solid fa-spinner fa-spin mr-1"></i> 인증 중...';
+hideAlert();
+if (typeof google !== 'undefined' && google.script && google.script.run) {
+google.script.run
+.withSuccessHandler(res => {
+try {
+MODU.saveLogin(res, 'super');
+MODU.go('super');
+} catch (err) {
+showAlert(err.message, 'error');
+submitBtn.disabled = false;
+submitBtn.innerHTML = '<i class="fa-solid fa-wand-magic-sparkles"></i><span>슈퍼 관리자 AI 허브로 이동</span>';
+}
+})
+.withFailureHandler(err => {
+showAlert(err.message, 'error');
+submitBtn.disabled = false;
+submitBtn.innerHTML = '<i class="fa-solid fa-wand-magic-sparkles"></i><span>슈퍼 관리자 AI 허브로 이동</span>';
+})
+.loginSuperAdmin(password);
+} else {
+showAlert("서버 연결 설정(js/config.js)을 확인해 주세요.", 'error');
+submitBtn.disabled = false;
+}
+}
+function safeRedirect(targetUrl) {
+try {
+window.top.location.href = targetUrl;
+} catch (e) {
+window.location.href = targetUrl;
+}
+}
+function safeGoStudent() {
+MODU.go('student');
+}
+// 주소 끝이 #super 이면 슈퍼 관리자 탭을 먼저 보여 줍니다.
+window.addEventListener('DOMContentLoaded', () => {
+if (window.location.hash === '#super') switchMode('super-login');
+});
+function showAlert(msg, type) {
+const box = document.getElementById('authAlertBox');
+box.className = type === 'success'
+? 'p-3 rounded-xl text-xs font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200 block'
+: 'p-3 rounded-xl text-xs font-semibold bg-rose-50 text-rose-600 border border-rose-200 block';
+box.textContent = msg;
+}
+function hideAlert() {
+document.getElementById('authAlertBox').classList.add('hidden');
+}
+</script>
+</body>
+</html>

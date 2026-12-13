@@ -1,0 +1,439 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<!-- Apps Script 연결 (GitHub Pages 용) -->
+<script src="js/config.js"></script>
+<script src="js/gas-bridge.js"></script>
+<title>슈퍼 관리자 - 학급 관계망 AI 허브 & 교사 통합 관리</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<!-- Tailwind CSS & FontAwesome -->
+<script src="https://cdn.tailwindcss.com"></script>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+<!-- Markdown parser for AI report rendering -->
+<script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
+<!-- Google Fonts -->
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Gowun+Dodum&family=Noto+Sans+KR:wght@300;400;500;700&display=swap" rel="stylesheet">
+<script>
+tailwind.config = {
+theme: {
+extend: {
+fontFamily: {
+dodum: ['"Gowun Dodum"', 'sans-serif'],
+sans: ['"Noto Sans KR"', 'sans-serif']
+}
+}
+}
+}
+</script>
+<style>
+body {
+font-family: 'Noto Sans KR', sans-serif;
+background: #F8FAFC;
+}
+.heading-font {
+font-family: 'Gowun Dodum', sans-serif;
+}
+.prose-ai h1, .prose-ai h2, .prose-ai h3 {
+font-family: 'Gowun Dodum', sans-serif;
+color: #1E293B;
+font-weight: 700;
+margin-top: 1.25rem;
+margin-bottom: 0.5rem;
+}
+.prose-ai p { margin-bottom: 0.75rem; line-height: 1.7; color: #334155; }
+.prose-ai ul, .prose-ai ol { margin-left: 1.25rem; margin-bottom: 0.75rem; list-style-type: disc; color: #334155; }
+.prose-ai li { margin-bottom: 0.25rem; }
+.prose-ai strong { color: #0F172A; font-weight: 700; }
+</style>
+</head>
+<body class="text-slate-800 antialiased min-h-screen flex flex-col bg-slate-50">
+<!-- Header -->
+<header class="bg-white border-b border-slate-200 sticky top-0 z-40 shadow-xs">
+<div class="max-w-6xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between">
+<div class="flex items-center space-x-3">
+<div class="w-10 h-10 rounded-2xl bg-gradient-to-tr from-purple-600 to-indigo-500 text-white flex items-center justify-center shadow-md shadow-purple-200">
+<i class="fa-solid fa-wand-magic-sparkles text-lg"></i>
+</div>
+<div>
+<div class="flex items-center gap-2">
+<h1 class="text-base sm:text-lg font-bold text-slate-800 heading-font">학급 관계망 AI 허브</h1>
+<span class="px-2 py-0.5 rounded-full text-xs font-semibold bg-purple-100 text-purple-700">Super Admin</span>
+</div>
+<div class="flex items-center gap-1.5 text-xs text-slate-400">
+<span>대상 학급:</span>
+<select id="superClassSelect" class="bg-purple-50 border border-purple-200 rounded-lg px-2 py-0.5 text-xs font-bold text-purple-700 focus:outline-none" onchange="onSuperClassSwitch(this.value)">
+<!-- Populated by JS -->
+</select>
+</div>
+</div>
+</div>
+<div class="flex items-center space-x-2">
+<button onclick="safeNavigate('student')" class="px-3 py-1.5 text-xs font-semibold rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 transition">
+학생 설문 화면
+</button>
+<button onclick="handleLogout()" class="px-3 py-1.5 text-xs font-semibold rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-600 transition border border-rose-200">
+로그아웃
+</button>
+</div>
+</div>
+</header>
+<!-- Main Content -->
+<main class="flex-1 max-w-6xl w-full mx-auto px-4 sm:px-6 py-6 space-y-6">
+<!-- Loading State -->
+<div id="superLoading" class="bg-white rounded-3xl p-12 text-center shadow-xs border border-slate-200 my-4">
+<div class="inline-block relative mb-3">
+<div class="w-14 h-14 rounded-full border-4 border-purple-200 border-t-purple-600 animate-spin"></div>
+<i class="fa-solid fa-brain absolute inset-0 m-auto text-purple-600 flex items-center justify-center"></i>
+</div>
+<h3 class="text-base font-bold text-slate-700">슈퍼 관리자 시스템을 불러오는 중...</h3>
+</div>
+<div id="superContent" class="hidden space-y-6">
+<!-- Section 1: Registered Teachers Management Table -->
+<section class="bg-white rounded-3xl p-6 border border-slate-200/90 shadow-sm">
+<div class="flex items-center justify-between pb-4 border-b border-slate-100 mb-4">
+<div>
+<h2 class="text-base font-bold text-slate-800 heading-font flex items-center gap-2">
+<i class="fa-solid fa-chalkboard-user text-purple-600"></i>
+<span>가입된 교사 계정 및 학급 총괄 현황 (<span id="totalTeachersCount">0</span>명)</span>
+</h2>
+<p class="text-xs text-slate-400 mt-0.5">각 교사는 오직 본인이 등록한 학급만 조회하고 관리할 수 있습니다.</p>
+</div>
+</div>
+<div class="overflow-x-auto rounded-2xl border border-slate-200">
+<table class="w-full text-left text-xs text-slate-600">
+<thead class="bg-slate-50 text-slate-500 font-bold border-b border-slate-200">
+<tr>
+<th class="px-4 py-3">교사 성함</th>
+<th class="px-4 py-3">아이디</th>
+<th class="px-4 py-3">이메일</th>
+<th class="px-4 py-3">가입일자</th>
+<th class="px-4 py-3">담당 학급 목록</th>
+</tr>
+</thead>
+<tbody id="teacherTableBody" class="divide-y divide-slate-100"></tbody>
+</table>
+</div>
+</section>
+<!-- Section 2: Gemini API Key Setting Card -->
+<section class="bg-white rounded-3xl p-6 border border-slate-200/90 shadow-sm">
+<div class="flex items-start justify-between gap-4 pb-4 border-b border-slate-100 mb-4">
+<div>
+<h2 class="text-base font-bold text-slate-800 heading-font flex items-center gap-2">
+<i class="fa-solid fa-key text-purple-600"></i>
+<span>Google Gemini API 연동 설정</span>
+</h2>
+<p class="text-xs text-slate-400 mt-0.5">Google AI Studio에서 발급받은 Gemini API Key를 등록하여 원클릭 심층 학급 진단을 활성화합니다.</p>
+</div>
+<a href="https://aistudio.google.com/app/apikey" target="_blank" class="px-3 py-1.5 rounded-xl bg-purple-50 text-purple-700 text-xs font-semibold hover:bg-purple-100 transition whitespace-nowrap flex items-center gap-1">
+<span>무료 API 키 발급받기</span>
+<i class="fa-solid fa-arrow-up-right-from-square text-[10px]"></i>
+</a>
+</div>
+<div class="grid grid-cols-1 md:grid-cols-3 gap-4 items-center">
+<div class="md:col-span-2">
+<label class="block text-xs font-bold text-slate-600 mb-1">Gemini API Key</label>
+<div class="relative">
+<input type="password" id="inputApiKey" placeholder="AIzaSy..." class="w-full bg-slate-50 border border-slate-200 rounded-xl py-2.5 px-3.5 pr-10 text-xs font-mono focus:outline-none focus:ring-2 focus:ring-purple-400 transition">
+<button type="button" onclick="toggleApiKeyVisibility()" class="absolute right-3 top-2.5 text-slate-400 hover:text-slate-600 text-xs">
+<i class="fa-solid fa-eye" id="eyeIcon"></i>
+</button>
+</div>
+<p class="text-[11px] text-slate-400 mt-1" id="apiKeyStatusText">API 키가 등록되어 있지 않습니다.</p>
+</div>
+<div class="flex gap-2 md:self-end">
+<button onclick="saveApiKeyOnly()" id="btnSaveApiKey" class="flex-1 py-2.5 px-4 rounded-xl bg-purple-600 hover:bg-purple-700 text-white text-xs font-bold transition shadow-sm flex items-center justify-center gap-1.5">
+<i class="fa-solid fa-floppy-disk"></i>
+<span>API 키 저장</span>
+</button>
+</div>
+</div>
+</section>
+<!-- Section 3: AI Automated Analysis & Live Result -->
+<section class="bg-white rounded-3xl p-6 border border-slate-200/90 shadow-sm">
+<div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-slate-100 mb-4">
+<div>
+<h2 class="text-base font-bold text-slate-800 heading-font flex items-center gap-2">
+<i class="fa-solid fa-microchip-ai text-purple-600"></i>
+<span>[<span class="activeSuperClassSpan">학급</span>] Gemini AI 심층 학급 진단 보고서</span>
+</h2>
+<p class="text-xs text-slate-400 mt-0.5">선택한 학급의 관계망 설문 결과를 종합하여 전문 교육심리 관점의 진단 및 솔루션을 즉시 생성합니다.</p>
+</div>
+<div>
+<button onclick="triggerGeminiAnalysis()" id="btnRunGemini" class="px-5 py-2.5 rounded-xl bg-gradient-to-r from-purple-600 to-indigo-600 hover:from-purple-700 hover:to-indigo-700 text-white text-xs font-bold transition shadow-md shadow-purple-200 flex items-center gap-2">
+<i class="fa-solid fa-wand-magic-sparkles"></i>
+<span>AI 실시간 분석 실행</span>
+</button>
+</div>
+</div>
+<div id="aiOutputBox" class="rounded-2xl border border-slate-200 bg-slate-50/70 p-6 min-h-[180px]">
+<div id="aiEmptyMessage" class="text-center py-8 text-slate-400 text-xs">
+<div class="w-12 h-12 rounded-full bg-purple-50 text-purple-500 mx-auto flex items-center justify-center text-xl mb-2">
+<i class="fa-solid fa-sparkles"></i>
+</div>
+상단의 [AI 실시간 분석 실행] 버튼을 누르면 Gemini가 학급 관계망을 정밀 분석합니다.
+</div>
+<div id="aiRunningMessage" class="hidden text-center py-10">
+<div class="w-10 h-10 border-4 border-purple-200 border-t-purple-600 rounded-full animate-spin mx-auto mb-3"></div>
+<p class="text-xs font-bold text-slate-700">Gemini AI가 학급 사회망 및 심리 지표를 분석 중입니다...</p>
+<p class="text-[11px] text-slate-400 mt-1">보통 5~10초 정도 소요됩니다.</p>
+</div>
+</div>
+<div id="aiResultContent" class="hidden prose-ai text-xs"></div>
+</div>
+</section>
+<!-- Section 4: Personal AI Prompt Extractor -->
+<section class="bg-white rounded-3xl p-6 border border-slate-200/90 shadow-sm">
+<div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-slate-100 mb-4">
+<div>
+<h2 class="text-base font-bold text-slate-800 heading-font flex items-center gap-2">
+<i class="fa-solid fa-paste text-orange-500"></i>
+<span>개인 AI(ChatGPT, Claude 등) 전용 프롬프트 추출기</span>
+</h2>
+<p class="text-xs text-slate-400 mt-0.5">내가 사용하는 개인 AI에 그대로 붙여넣을 수 있도록 [<span class="activeSuperClassSpan">학급</span>] 맞춤 프롬프트를 추출합니다.</p>
+</div>
+<div class="flex items-center gap-3">
+<label class="inline-flex items-center gap-2 cursor-pointer text-xs font-bold text-slate-700">
+<input type="checkbox" id="checkAnonymize" class="rounded text-purple-600 focus:ring-purple-400 w-4 h-4" onchange="generatePromptPreview()">
+<span>개인정보 보호 가명 모드 (학생_1, 학생_2)</span>
+</label>
+<button onclick="copyExtractedPrompt()" class="px-4 py-2 rounded-xl bg-orange-500 hover:bg-orange-600 text-white text-xs font-bold transition shadow-sm flex items-center gap-1.5">
+<i class="fa-solid fa-copy"></i>
+<span id="copyBtnText">프롬프트 전체 복사</span>
+</button>
+</div>
+</div>
+<div class="relative">
+<textarea id="promptPreviewTextarea" rows="12" readonly class="w-full bg-slate-50 border border-slate-200 rounded-2xl p-4 text-xs font-mono text-slate-700 leading-relaxed focus:outline-none"></textarea>
+<div class="absolute bottom-4 right-4 text-[10px] text-slate-400 bg-white/90 px-2 py-1 rounded-md border border-slate-200">
+복사 후 ChatGPT / Claude / Gemini에 붙여넣으세요 📋
+</div>
+</div>
+</section>
+<!-- Section 5: Super Settings -->
+<section class="bg-white rounded-3xl p-6 border border-slate-200/90 shadow-sm">
+<div class="pb-4 border-b border-slate-100 mb-4">
+<h2 class="text-base font-bold text-slate-800 heading-font flex items-center gap-2">
+<i class="fa-solid fa-lock text-slate-600"></i>
+<span>슈퍼 관리자 비밀번호 및 학기 설정</span>
+</h2>
+</div>
+<div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+<div>
+<label class="block text-xs font-bold text-slate-600 mb-1">슈퍼 관리자 마스터 암호</label>
+<input type="text" id="inputSuperPw" class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs focus:ring-2 focus:ring-purple-400 focus:outline-none">
+</div>
+<div>
+<label class="block text-xs font-bold text-slate-600 mb-1">학기 구분</label>
+<input type="text" id="inputSemester" class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs focus:ring-2 focus:ring-purple-400 focus:outline-none">
+</div>
+</div>
+<div class="pt-4 flex justify-end">
+<button onclick="saveAllSystemSettings()" class="px-5 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-900 text-white text-xs font-bold transition shadow-sm flex items-center gap-1.5">
+<i class="fa-solid fa-check"></i>
+<span>설정 저장</span>
+</button>
+</div>
+</section>
+</div>
+</main>
+<script>
+let superData = null;
+let selectedClassId = "";
+// 슈퍼 관리자로 로그인한 세션이 없으면 로그인 화면으로 이동합니다.
+const __login = MODU.requireLogin('super');
+window.addEventListener('DOMContentLoaded', () => {
+if (!__login) return;
+fetchSuperData();
+});
+function fetchSuperData(classId) {
+document.getElementById('superLoading').classList.remove('hidden');
+document.getElementById('superContent').classList.add('hidden');
+if (typeof google !== 'undefined' && google.script && google.script.run) {
+google.script.run
+.withSuccessHandler(onSuperLoaded)
+.withFailureHandler(err => alert("슈퍼 관리자 데이터 로드 실패: " + err.message))
+.getSuperAdminData(classId || "");
+} else {
+setTimeout(() => {
+onSuperLoaded({
+teachers: [
+{ teacherId: "teacher1", teacherName: "김선생님", email: "kim@school.kr", createdAt: "2025-03-01" },
+{ teacherId: "teacher2", teacherName: "이선생님", email: "lee@school.kr", createdAt: "2025-03-01" }
+],
+allClasses: [
+{ classId: "cls_1", className: "1학년 1반", teacherId: "teacher1", teacherName: "김선생님", displayName: "1학년 1반 (김선생님)" },
+{ classId: "cls_2", className: "1학년 2반", teacherId: "teacher2", teacherName: "이선생님", displayName: "1학년 2반 (이선생님)" }
+],
+selectedClass: { classId: "cls_1", className: "1학년 1반", teacherName: "김선생님" },
+settings: {
+SEMESTER: "2025학년도 1학기",
+GEMINI_API_KEY: "AIzaSy_demo****",
+HAS_API_KEY: true,
+SUPER_PASSWORD: "super"
+}
+});
+}, 300);
+}
+}
+function onSuperLoaded(data) {
+superData = data;
+const activeClass = data.selectedClass || (data.allClasses && data.allClasses[0]) || { className: "학급", classId: "" };
+selectedClassId = activeClass.classId;
+document.getElementById('superLoading').classList.add('hidden');
+document.getElementById('superContent').classList.remove('hidden');
+document.getElementById('totalTeachersCount').textContent = (data.teachers || []).length;
+document.querySelectorAll('.activeSuperClassSpan').forEach(el => el.textContent = activeClass.className);
+// Populate Class Select
+const select = document.getElementById('superClassSelect');
+select.innerHTML = (data.allClasses || []).map(c => `
+<option value="${escapeHtml(c.classId)}" ${c.classId === selectedClassId ? 'selected' : ''}>
+${escapeHtml(c.displayName || c.className)}
+</option>
+`).join('');
+// Populate Teacher Accounts Table
+const tBody = document.getElementById('teacherTableBody');
+const teachers = data.teachers || [];
+const classes = data.allClasses || [];
+tBody.innerHTML = teachers.map(t => {
+const ownedClasses = classes.filter(c => c.teacherId === t.teacherId).map(c => c.className).join(', ') || '(학급 없음)';
+return `
+<tr class="hover:bg-slate-50 transition">
+<td class="px-4 py-3 font-bold text-slate-800">${escapeHtml(t.teacherName)}</td>
+<td class="px-4 py-3 font-mono text-purple-700">${escapeHtml(t.teacherId)}</td>
+<td class="px-4 py-3 text-slate-500">${escapeHtml(t.email || '-')}</td>
+<td class="px-4 py-3 text-slate-400">${t.createdAt || '-'}</td>
+<td class="px-4 py-3 font-semibold text-slate-700">${escapeHtml(ownedClasses)}</td>
+</tr>
+`;
+}).join('');
+const s = data.settings || {};
+document.getElementById('inputSuperPw').value = s.SUPER_PASSWORD || "";
+document.getElementById('inputSemester').value = s.SEMESTER || "";
+if (s.HAS_API_KEY) {
+document.getElementById('inputApiKey').value = s.GEMINI_API_KEY;
+document.getElementById('apiKeyStatusText').innerHTML = '<span class="text-emerald-600 font-bold"><i class="fa-solid fa-circle-check mr-1"></i>API Key 등록 완료</span>';
+}
+generatePromptPreview();
+}
+function onSuperClassSwitch(classId) {
+if (classId && classId !== selectedClassId) {
+fetchSuperData(classId);
+}
+}
+function toggleApiKeyVisibility() {
+const input = document.getElementById('inputApiKey');
+const icon = document.getElementById('eyeIcon');
+if (input.type === 'password') {
+input.type = 'text';
+icon.className = 'fa-solid fa-eye-slash';
+} else {
+input.type = 'password';
+icon.className = 'fa-solid fa-eye';
+}
+}
+function saveApiKeyOnly() {
+const key = document.getElementById('inputApiKey').value.trim();
+if (!key) { alert("API Key를 입력해주세요."); return; }
+saveSystemSettingsPayload({ GEMINI_API_KEY: key });
+}
+function saveAllSystemSettings() {
+const payload = {
+SUPER_PASSWORD: document.getElementById('inputSuperPw').value.trim(),
+SEMESTER: document.getElementById('inputSemester').value.trim()
+};
+const key = document.getElementById('inputApiKey').value.trim();
+if (key && !key.includes('***')) {
+payload.GEMINI_API_KEY = key;
+}
+saveSystemSettingsPayload(payload);
+}
+function saveSystemSettingsPayload(payload) {
+if (typeof google !== 'undefined' && google.script && google.script.run) {
+google.script.run
+.withSuccessHandler(res => {
+alert(res.message || "설정이 저장되었습니다.");
+fetchSuperData(selectedClassId);
+})
+.withFailureHandler(err => alert("저장 실패: " + err.message))
+.saveSuperSettings(payload);
+} else {
+alert("[로컬 테스트] 설정이 저장되었습니다.");
+}
+}
+function generatePromptPreview() {
+const anonymize = document.getElementById('checkAnonymize').checked;
+if (typeof google !== 'undefined' && google.script && google.script.run) {
+google.script.run
+.withSuccessHandler(promptText => {
+document.getElementById('promptPreviewTextarea').value = promptText;
+})
+.generateStructuredPrompt(selectedClassId, anonymize);
+} else {
+document.getElementById('promptPreviewTextarea').value = `# [전문 학급 사회 관계망(Sociometry) 심층 교육심리 진단 의뢰]`;
+}
+}
+function copyExtractedPrompt() {
+const text = document.getElementById('promptPreviewTextarea').value;
+if (!text) return;
+navigator.clipboard.writeText(text).then(() => {
+const btnText = document.getElementById('copyBtnText');
+btnText.textContent = "복사 완료! 🌸";
+setTimeout(() => { btnText.textContent = "프롬프트 전체 복사"; }, 2000);
+});
+}
+function triggerGeminiAnalysis() {
+const btn = document.getElementById('btnRunGemini');
+const emptyEl = document.getElementById('aiEmptyMessage');
+const runningEl = document.getElementById('aiRunningMessage');
+const resultEl = document.getElementById('aiResultContent');
+btn.disabled = true;
+emptyEl.classList.add('hidden');
+resultEl.classList.add('hidden');
+runningEl.classList.remove('hidden');
+if (typeof google !== 'undefined' && google.script && google.script.run) {
+google.script.run
+.withSuccessHandler(markdownText => {
+btn.disabled = false;
+runningEl.classList.add('hidden');
+resultEl.classList.remove('hidden');
+resultEl.innerHTML = marked.parse(markdownText);
+})
+.withFailureHandler(err => {
+btn.disabled = false;
+runningEl.classList.add('hidden');
+emptyEl.classList.remove('hidden');
+alert("Gemini AI 분석 실패: " + err.message);
+})
+.runGeminiAnalysis(selectedClassId, "");
+} else {
+setTimeout(() => {
+btn.disabled = false;
+runningEl.classList.add('hidden');
+resultEl.classList.remove('hidden');
+resultEl.innerHTML = marked.parse("## 📊 AI 학급 진단 보고서 (로컬 테스트 완료)");
+}, 1200);
+}
+}
+function safeNavigate(view) {
+MODU.go(view);
+}
+function handleLogout() {
+if (confirm("로그아웃 하시겠습니까?")) {
+MODU.logout();
+}
+}
+function escapeHtml(str) {
+if (!str) return '';
+return String(str)
+.replace(/&/g, '&amp;')
+.replace(/</g, '&lt;')
+.replace(/>/g, '&gt;')
+.replace(/"/g, '&quot;')
+.replace(/'/g, '&#039;');
+}
+</script>
+</body>
+</html>

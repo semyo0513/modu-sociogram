@@ -1,0 +1,1403 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<!-- Apps Script 연결 (GitHub Pages 용) -->
+<script src="js/config.js"></script>
+<script src="js/gas-bridge.js"></script>
+<title>선생님 관리자 대시보드 - 모두의 학급 관계망</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<!-- Tailwind CSS & FontAwesome -->
+<script src="https://cdn.tailwindcss.com"></script>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+<!-- Vis.js for Network Diagram -->
+<script src="https://unpkg.com/vis-network/standalone/umd/vis-network.min.js"></script>
+<!-- Chart.js for Multi-faceted Analytics -->
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<!-- Google Fonts -->
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Gowun+Dodum&family=Noto+Sans+KR:wght@300;400;500;700&display=swap" rel="stylesheet">
+<script>
+tailwind.config = {
+theme: {
+extend: {
+fontFamily: {
+dodum: ['"Gowun Dodum"', 'sans-serif'],
+sans: ['"Noto Sans KR"', 'sans-serif']
+}
+}
+}
+}
+</script>
+<style>
+body {
+font-family: 'Noto Sans KR', sans-serif;
+background: #F8FAFC;
+}
+.heading-font {
+font-family: 'Gowun Dodum', sans-serif;
+}
+.tab-btn.active {
+background-color: #FF7849;
+color: #ffffff;
+box-shadow: 0 4px 12px rgba(255, 120, 73, 0.25);
+}
+#network-container {
+width: 100%;
+height: 580px;
+background: radial-gradient(#F1F5F9 1px, transparent 1px);
+background-size: 20px 20px;
+}
+.custom-scrollbar::-webkit-scrollbar { width: 6px; height: 6px; }
+.custom-scrollbar::-webkit-scrollbar-thumb { background: #CBD5E1; border-radius: 4px; }
+</style>
+</head>
+<body class="text-slate-800 antialiased min-h-screen flex flex-col">
+<!-- Top Global Header -->
+<header class="bg-white border-b border-slate-200 sticky top-0 z-40 shadow-xs">
+<div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between">
+<!-- Brand & Multi-Class Selector -->
+<div class="flex items-center space-x-3">
+<div class="w-10 h-10 rounded-2xl bg-gradient-to-tr from-orange-500 to-amber-400 text-white flex items-center justify-center shadow-md shadow-orange-200">
+<i class="fa-solid fa-chalkboard-user text-lg"></i>
+</div>
+<div>
+<div class="flex items-center gap-2">
+<h1 class="text-base sm:text-lg font-bold text-slate-800 heading-font" id="topTeacherHeading">선생님 교무실</h1>
+<span class="px-2 py-0.5 rounded-full text-xs font-semibold bg-orange-100 text-orange-700" id="topSemester">2025-1학기</span>
+</div>
+<!-- Class Switcher Dropdown (Restricted to logged-in teacher's classes) -->
+<div class="flex items-center gap-1.5 mt-0.5">
+<span class="text-xs text-slate-400 font-medium">내 학급:</span>
+<select id="headerClassSelect" class="bg-slate-100 border border-slate-200 rounded-lg px-2 py-0.5 text-xs font-bold text-orange-600 focus:outline-none focus:ring-1 focus:ring-orange-400 cursor-pointer" onchange="onClassSwitch(this.value)">
+<!-- Populated by JS -->
+</select>
+<button onclick="openNewClassModal()" class="text-slate-400 hover:text-orange-500 text-xs px-1" title="새 학급 추가"><i class="fa-solid fa-plus-circle"></i> 새 학급</button>
+<button onclick="deleteCurrentClass()" class="text-slate-400 hover:text-rose-500 text-xs px-1" title="현재 학급 삭제"><i class="fa-solid fa-trash-can"></i></button>
+</div>
+</div>
+</div>
+<!-- Quick Actions (Safe Navigation) -->
+<div class="flex items-center space-x-2">
+<button onclick="safeNavigate('student')" class="hidden sm:inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 transition">
+<i class="fa-solid fa-arrow-up-right-from-square text-[10px]"></i>
+<span>학생 설문 화면</span>
+</button>
+<button onclick="safeNavigate('super')" class="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-xl bg-purple-50 hover:bg-purple-100 text-purple-700 transition border border-purple-200" title="슈퍼 관리자 (AI 허브)">
+<i class="fa-solid fa-wand-magic-sparkles text-purple-500"></i>
+<span>AI 허브</span>
+</button>
+<button onclick="handleLogout()" class="px-3 py-1.5 text-xs font-semibold rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-600 transition border border-rose-200">
+<i class="fa-solid fa-arrow-right-from-bracket mr-1"></i>로그아웃
+</button>
+</div>
+</div>
+<!-- Navigation Tabs -->
+<div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 border-t border-slate-100 flex space-x-1 overflow-x-auto py-2 no-scrollbar">
+<button onclick="switchTab('network')" id="tabBtn-network" class="tab-btn active px-4 py-2 rounded-xl text-xs sm:text-sm font-bold text-slate-600 transition flex items-center gap-1.5 whitespace-nowrap">
+<i class="fa-solid fa-diagram-project"></i>
+<span>관계망 네트워크</span>
+</button>
+<button onclick="switchTab('analytics')" id="tabBtn-analytics" class="tab-btn px-4 py-2 rounded-xl text-xs sm:text-sm font-bold text-slate-600 transition flex items-center gap-1.5 whitespace-nowrap">
+<i class="fa-solid fa-chart-pie"></i>
+<span>소시오메트리 & 통계</span>
+</button>
+<button onclick="switchTab('grouping')" id="tabBtn-grouping" class="tab-btn px-4 py-2 rounded-xl text-xs sm:text-sm font-bold text-slate-600 transition flex items-center gap-1.5 whitespace-nowrap">
+<i class="fa-solid fa-users-viewfinder"></i>
+<span>스마트 모둠 추천</span>
+</button>
+<button onclick="switchTab('students')" id="tabBtn-students" class="tab-btn px-4 py-2 rounded-xl text-xs sm:text-sm font-bold text-slate-600 transition flex items-center gap-1.5 whitespace-nowrap">
+<i class="fa-solid fa-address-book"></i>
+<span>학생 명렬 관리 (<span id="tabCountStudents">0</span>)</span>
+</button>
+<button onclick="switchTab('questions')" id="tabBtn-questions" class="tab-btn px-4 py-2 rounded-xl text-xs sm:text-sm font-bold text-slate-600 transition flex items-center gap-1.5 whitespace-nowrap">
+<i class="fa-solid fa-sliders"></i>
+<span>설문 문항 개인화</span>
+</button>
+<button onclick="switchTab('rawdata')" id="tabBtn-rawdata" class="tab-btn px-4 py-2 rounded-xl text-xs sm:text-sm font-bold text-slate-600 transition flex items-center gap-1.5 whitespace-nowrap">
+<i class="fa-solid fa-table-list"></i>
+<span>응답 원본 데이터</span>
+</button>
+</div>
+</header>
+<!-- Main Body Content -->
+<main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6">
+<!-- Loading Indicator -->
+<div id="adminLoading" class="bg-white rounded-3xl p-12 text-center shadow-xs border border-slate-200 my-4">
+<div class="inline-block relative mb-3">
+<div class="w-14 h-14 rounded-full border-4 border-orange-200 border-t-orange-500 animate-spin"></div>
+<i class="fa-solid fa-heart absolute inset-0 m-auto text-orange-500 flex items-center justify-center"></i>
+</div>
+<h3 class="text-base font-bold text-slate-700">선생님의 학급 데이터를 불러오고 있습니다...</h3>
+<p class="text-xs text-slate-400 mt-1">학급별 네트워크 및 소시오메트리 지표 계산 중</p>
+</div>
+<!-- Overview Status Bar -->
+<div id="summaryBar" class="hidden grid grid-cols-2 sm:grid-cols-4 gap-4 mb-6">
+<div class="bg-white rounded-2xl p-4 border border-slate-200/80 shadow-xs flex items-center justify-between">
+<div>
+<div class="text-xs text-slate-400 font-medium"><span id="lblCurrentClass">내 학급</span> 제출 현황</div>
+<div class="text-xl font-extrabold text-slate-800 mt-0.5">
+<span id="statSubmittedCount" class="text-orange-600">0</span> / <span id="statTotalStudents">0</span>명
+</div>
+</div>
+<div class="w-11 h-11 rounded-xl bg-orange-50 text-orange-500 flex items-center justify-center text-lg">
+<i class="fa-solid fa-clipboard-check"></i>
+</div>
+</div>
+<div class="bg-white rounded-2xl p-4 border border-slate-200/80 shadow-xs flex items-center justify-between">
+<div>
+<div class="text-xs text-slate-400 font-medium">상호 지목(단짝) 쌍</div>
+<div class="text-xl font-extrabold text-slate-800 mt-0.5">
+<span id="statMutualPairs" class="text-emerald-600">0</span>쌍
+</div>
+</div>
+<div class="w-11 h-11 rounded-xl bg-emerald-50 text-emerald-500 flex items-center justify-center text-lg">
+<i class="fa-solid fa-user-group"></i>
+</div>
+</div>
+<div class="bg-white rounded-2xl p-4 border border-slate-200/80 shadow-xs flex items-center justify-between">
+<div>
+<div class="text-xs text-slate-400 font-medium">학급 네트워크 밀도</div>
+<div class="text-xl font-extrabold text-slate-800 mt-0.5">
+<span id="statDensity" class="text-blue-600">0.00</span>
+</div>
+</div>
+<div class="w-11 h-11 rounded-xl bg-blue-50 text-blue-500 flex items-center justify-center text-lg">
+<i class="fa-solid fa-circle-nodes"></i>
+</div>
+</div>
+<div class="bg-white rounded-2xl p-4 border border-slate-200/80 shadow-xs flex items-center justify-between">
+<div>
+<div class="text-xs text-slate-400 font-medium">소외·갈등 주의 학생</div>
+<div class="text-xl font-extrabold text-slate-800 mt-0.5">
+<span id="statRiskCount" class="text-rose-600">0</span>명
+</div>
+</div>
+<div class="w-11 h-11 rounded-xl bg-rose-50 text-rose-500 flex items-center justify-center text-lg">
+<i class="fa-solid fa-shield-heart"></i>
+</div>
+</div>
+</div>
+<!-- TAB 1: Network Graph Visualization -->
+<section id="pane-network" class="space-y-4">
+<div class="bg-white rounded-3xl p-5 border border-slate-200/90 shadow-sm">
+<div class="flex flex-col md:flex-row md:items-center justify-between gap-4 pb-4 border-b border-slate-100">
+<div>
+<h2 class="text-base font-bold text-slate-800 heading-font flex items-center gap-2">
+<i class="fa-solid fa-diagram-project text-orange-500"></i>
+<span>[<span class="activeClassNameSpan">내 학급</span>] 인터랙티브 관계망 지도</span>
+</h2>
+<p class="text-xs text-slate-400 mt-0.5">노드를 클릭하면 해당 학생의 연결망 세부 정보가 우측 카드에 나타납니다.</p>
+</div>
+<div class="flex flex-wrap items-center gap-1.5 text-xs">
+<button onclick="filterNetwork('all')" id="btnFilter-all" class="px-3 py-1.5 rounded-xl font-bold bg-slate-800 text-white shadow-xs">전체 관계</button>
+<button onclick="filterNetwork('emotional')" id="btnFilter-emotional" class="px-3 py-1.5 rounded-xl font-semibold bg-rose-50 text-rose-600 hover:bg-rose-100">💖 정서적 편안함</button>
+<button onclick="filterNetwork('activity')" id="btnFilter-activity" class="px-3 py-1.5 rounded-xl font-semibold bg-amber-50 text-amber-700 hover:bg-amber-100">🧩 모둠/활동</button>
+<button onclick="filterNetwork('lunch')" id="btnFilter-lunch" class="px-3 py-1.5 rounded-xl font-semibold bg-teal-50 text-teal-700 hover:bg-teal-100">🍱 점심/일상</button>
+<button onclick="filterNetwork('best')" id="btnFilter-best" class="px-3 py-1.5 rounded-xl font-semibold bg-yellow-50 text-yellow-800 hover:bg-yellow-100">⭐ 단짝 절친</button>
+<button onclick="filterNetwork('uncomfortable')" id="btnFilter-uncomfortable" class="px-3 py-1.5 rounded-xl font-semibold bg-red-50 text-red-600 hover:bg-red-100">⚠️ 배려/어려움</button>
+<button onclick="resetNetworkPhysics()" class="p-1.5 rounded-xl text-slate-400 hover:text-slate-600 hover:bg-slate-100" title="위치 재배치"><i class="fa-solid fa-arrows-rotate"></i></button>
+</div>
+</div>
+<div class="grid grid-cols-1 lg:grid-cols-4 gap-4 mt-4">
+<div class="lg:col-span-3 rounded-2xl border border-slate-200 overflow-hidden relative">
+<div id="network-container"></div>
+<div class="absolute bottom-3 left-3 bg-white/90 backdrop-blur-xs p-2.5 rounded-xl border border-slate-200/80 shadow-xs text-[11px] space-y-1 pointer-events-none">
+<div class="font-bold text-slate-600 mb-1">범례 (노드 크기: 피지목수 비례)</div>
+<div class="flex items-center gap-2">
+<span class="w-3 h-3 rounded-full bg-emerald-400 inline-block"></span>
+<span>인기아</span>
+<span class="w-3 h-3 rounded-full bg-amber-300 inline-block ml-1"></span>
+<span>보통아</span>
+<span class="w-3 h-3 rounded-full bg-rose-400 inline-block ml-1"></span>
+<span>갈등/주의아</span>
+</div>
+</div>
+</div>
+<div class="bg-slate-50/80 rounded-2xl p-4 border border-slate-200 flex flex-col justify-between" id="studentDetailPanel">
+<div>
+<div class="flex items-center justify-between pb-3 border-b border-slate-200 mb-3">
+<h3 class="text-xs font-bold text-slate-500 uppercase tracking-wider">학생 상세 분석</h3>
+<span class="text-[11px] text-slate-400">노드 클릭 시 활성화</span>
+</div>
+<div id="studentDetailContent" class="text-center py-10">
+<div class="w-12 h-12 rounded-full bg-orange-100 text-orange-500 mx-auto flex items-center justify-center text-xl mb-2">
+<i class="fa-solid fa-fingerprint"></i>
+</div>
+<p class="text-xs text-slate-400 leading-relaxed">
+좌측 네트워크 그래프에서<br>학생 원(노드)을 클릭해 보세요.
+</p>
+</div>
+</div>
+<div class="pt-3 border-t border-slate-200 text-[11px] text-slate-400 flex items-center justify-between">
+<span>담당 교사 전용 보안 조회</span>
+<i class="fa-solid fa-shield-halved text-emerald-500"></i>
+</div>
+</div>
+</div>
+</div>
+</section>
+<!-- TAB 2: Sociometry & Charts Analysis -->
+<section id="pane-analytics" class="hidden space-y-6">
+<div class="bg-white rounded-3xl p-6 border border-slate-200 shadow-xs">
+<h3 class="text-base font-bold text-slate-800 heading-font mb-4 flex items-center gap-2">
+<i class="fa-solid fa-award text-amber-500"></i>
+<span>[<span class="activeClassNameSpan">내 학급</span>] 소시오메트리 유형별 진단</span>
+</h3>
+<div class="grid grid-cols-1 md:grid-cols-4 gap-4" id="sociometryCategoryGrid"></div>
+</div>
+<div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+<div class="bg-white rounded-3xl p-6 border border-slate-200 shadow-xs">
+<h4 class="text-sm font-bold text-slate-800 mb-1 flex items-center gap-2">
+<i class="fa-solid fa-chart-column text-orange-500"></i>
+<span>영역별 친구 지목 횟수 Top 학생</span>
+</h4>
+<p class="text-xs text-slate-400 mb-4">친구들이 긍정적으로 가장 많이 언급한 학생</p>
+<div class="h-64">
+<canvas id="rankingChart"></canvas>
+</div>
+</div>
+<div class="bg-white rounded-3xl p-6 border border-slate-200 shadow-xs">
+<h4 class="text-sm font-bold text-slate-800 mb-1 flex items-center gap-2">
+<i class="fa-solid fa-chart-pie text-purple-500"></i>
+<span>학급 구성원 유형 비율</span>
+</h4>
+<p class="text-xs text-slate-400 mb-4">인기아, 보통아, 고립아, 소외/갈등주의 비율</p>
+<div class="h-64 flex items-center justify-center">
+<canvas id="distributionChart"></canvas>
+</div>
+</div>
+</div>
+<div class="bg-white rounded-3xl p-6 border border-slate-200 shadow-xs">
+<h4 class="text-sm font-bold text-slate-800 mb-1 flex items-center gap-2">
+<i class="fa-solid fa-handshake text-emerald-500"></i>
+<span>양방향 상호 지목(단짝) 커플 리스트</span>
+</h4>
+<p class="text-xs text-slate-400 mb-4">서로를 동시에 긍정 지목한 끈끈한 관계망</p>
+<div id="mutualPairsListContainer" class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-3"></div>
+</div>
+</section>
+<!-- TAB 3: Smart Class Grouping Recommender -->
+<section id="pane-grouping" class="hidden space-y-4">
+<div class="bg-white rounded-3xl p-6 border border-slate-200 shadow-xs">
+<div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-slate-100 mb-4">
+<div>
+<h2 class="text-base font-bold text-slate-800 heading-font flex items-center gap-2">
+<i class="fa-solid fa-users-viewfinder text-orange-500"></i>
+<span>[<span class="activeClassNameSpan">내 학급</span>] 스마트 모둠 자동 편성기</span>
+</h2>
+<p class="text-xs text-slate-400 mt-0.5">인기아, 고립 위험 학생, 단짝 관계를 종합 고려하여 갈등 없이 어우러지는 최적의 모둠을 추천합니다.</p>
+</div>
+<div class="flex items-center gap-3">
+<div class="flex items-center gap-1.5 text-xs font-semibold text-slate-600">
+<span>모둠당 인원:</span>
+<select id="groupSizeSelect" class="bg-slate-50 border border-slate-200 rounded-xl px-2.5 py-1.5 text-xs font-bold focus:outline-none focus:ring-2 focus:ring-orange-400">
+<option value="3">3명씩</option>
+<option value="4" selected>4명씩 (추천)</option>
+<option value="5">5명씩</option>
+<option value="6">6명씩</option>
+</select>
+</div>
+<button onclick="generateSmartGroups()" class="px-4 py-2 rounded-xl bg-orange-500 hover:bg-orange-600 text-white text-xs font-bold transition shadow-sm flex items-center gap-1.5">
+<i class="fa-solid fa-shuffle"></i>
+<span>모둠 자동 편성 실행</span>
+</button>
+</div>
+</div>
+<div id="smartGroupsContainer" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+<div class="col-span-full text-center py-12 text-slate-400 text-xs">
+우측 상단의 [모둠 자동 편성 실행] 버튼을 눌러보세요.
+</div>
+</div>
+</div>
+</section>
+<!-- TAB 4: Student Roster Management -->
+<section id="pane-students" class="hidden space-y-4">
+<div class="bg-white rounded-3xl p-6 border border-slate-200 shadow-xs">
+<div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-slate-100 mb-4">
+<div>
+<h2 class="text-base font-bold text-slate-800 heading-font flex items-center gap-2">
+<i class="fa-solid fa-address-book text-orange-500"></i>
+<span>[<span class="activeClassNameSpan">내 학급</span>] 학생 명렬 관리</span>
+</h2>
+<p class="text-xs text-slate-400 mt-0.5">내 담당 학급 학생들의 명렬표입니다. 학생들은 설문 화면에서 이 명렬을 통해 인증하고 참여합니다.</p>
+</div>
+<div class="flex items-center gap-2">
+<button onclick="openBatchModal()" class="px-3.5 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold transition flex items-center gap-1.5">
+<i class="fa-solid fa-paste"></i>
+<span>일괄 텍스트 붙여넣기</span>
+</button>
+<button onclick="openAddStudentModal()" class="px-4 py-2 rounded-xl bg-orange-500 hover:bg-orange-600 text-white text-xs font-bold transition flex items-center gap-1.5 shadow-sm">
+<i class="fa-solid fa-plus"></i>
+<span>학생 개별 추가</span>
+</button>
+</div>
+</div>
+<div class="overflow-x-auto rounded-2xl border border-slate-200">
+<table class="w-full text-left text-xs text-slate-600">
+<thead class="bg-slate-50 text-slate-500 font-bold border-b border-slate-200">
+<tr>
+<th class="px-4 py-3 w-16 text-center">번호</th>
+<th class="px-4 py-3">이름</th>
+<th class="px-4 py-3 w-20 text-center">성별</th>
+<th class="px-4 py-3">설문 제출 여부</th>
+<th class="px-4 py-3">비고</th>
+<th class="px-4 py-3 w-24 text-center">관리</th>
+</tr>
+</thead>
+<tbody id="studentTableBody" class="divide-y divide-slate-100"></tbody>
+</table>
+</div>
+</div>
+</section>
+<!-- TAB 5: Survey Question Customizer -->
+<section id="pane-questions" class="hidden space-y-4">
+<div class="bg-white rounded-3xl p-6 border border-slate-200 shadow-xs">
+<div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-slate-100 mb-4">
+<div>
+<h2 class="text-base font-bold text-slate-800 heading-font flex items-center gap-2">
+<i class="fa-solid fa-sliders text-orange-500"></i>
+<span>[<span class="activeClassNameSpan">내 학급</span>] 설문 문항 개인화 편집</span>
+</h2>
+<p class="text-xs text-slate-400 mt-0.5">내 학급의 특성에 맞게 질문 제목, 안내 문구, 최대 선택 친구 수를 자유롭게 편집하세요.</p>
+</div>
+<div class="flex items-center gap-2">
+<button onclick="restoreDefaultQuestions()" class="px-3.5 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold transition">
+기본 문항으로 복원
+</button>
+<button onclick="openAddQuestionModal()" class="px-4 py-2 rounded-xl bg-orange-500 hover:bg-orange-600 text-white text-xs font-bold transition flex items-center gap-1.5 shadow-sm">
+<i class="fa-solid fa-plus"></i>
+<span>새 문항 추가</span>
+</button>
+</div>
+</div>
+<div id="questionsListContainer" class="space-y-3"></div>
+<div class="pt-4 flex justify-end">
+<button onclick="saveAllQuestions()" id="btnSaveQuestions" class="px-6 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold transition shadow-sm flex items-center gap-2">
+<i class="fa-solid fa-floppy-disk"></i>
+<span>문항 변경사항 서버에 최종 저장</span>
+</button>
+</div>
+</div>
+</section>
+<!-- TAB 6: Raw Survey Responses & CSV Export -->
+<section id="pane-rawdata" class="hidden space-y-4">
+<div class="bg-white rounded-3xl p-6 border border-slate-200 shadow-xs">
+<div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-slate-100 mb-4">
+<div>
+<h2 class="text-base font-bold text-slate-800 heading-font flex items-center gap-2">
+<i class="fa-solid fa-table-list text-orange-500"></i>
+<span>[<span class="activeClassNameSpan">내 학급</span>] 학생 응답 원본 및 마음 우체통 확인</span>
+</h2>
+<p class="text-xs text-slate-400 mt-0.5">내 학급 학생들이 작성한 비밀 편지와 설문 원본 데이터 전체 내역입니다.</p>
+</div>
+<div>
+<button onclick="exportToCsv()" class="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold transition shadow-sm flex items-center gap-1.5">
+<i class="fa-solid fa-file-excel"></i>
+<span>CSV 엑셀 다운로드</span>
+</button>
+</div>
+</div>
+<div class="overflow-x-auto rounded-2xl border border-slate-200">
+<table class="w-full text-left text-xs text-slate-600">
+<thead class="bg-slate-50 text-slate-500 font-bold border-b border-slate-200">
+<tr>
+<th class="px-3 py-2.5 w-28">제출일시</th>
+<th class="px-3 py-2.5 w-20">이름</th>
+<th class="px-3 py-2.5">정서적 지지</th>
+<th class="px-3 py-2.5">모둠 활동</th>
+<th class="px-3 py-2.5">점심/일상</th>
+<th class="px-3 py-2.5">단짝 친구</th>
+<th class="px-3 py-2.5">배려/어려움</th>
+<th class="px-3 py-2.5">선생님께 남긴 말 (비밀)</th>
+</tr>
+</thead>
+<tbody id="rawDataTableBody" class="divide-y divide-slate-100"></tbody>
+</table>
+</div>
+</div>
+</section>
+</main>
+<!-- Modals -->
+<!-- Create New Class Modal -->
+<div id="newClassModal" class="hidden fixed inset-0 z-50 bg-black/40 backdrop-blur-xs flex items-center justify-center p-4">
+<div class="bg-white rounded-3xl max-w-sm w-full p-6 shadow-2xl border border-slate-200">
+<h4 class="text-base font-bold text-slate-800 mb-3 flex items-center gap-2">
+<i class="fa-solid fa-plus-circle text-orange-500"></i>
+<span>내 새 학급 추가</span>
+</h4>
+<div class="space-y-3 mb-4">
+<div>
+<label class="block text-xs font-bold text-slate-600 mb-1">학급명 (필수)</label>
+<input type="text" id="modalInputClassName" class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs focus:ring-2 focus:ring-orange-400 focus:outline-none" placeholder="예: 2학년 3반, 무지개반">
+</div>
+<div>
+<label class="block text-xs font-bold text-slate-600 mb-1">학년</label>
+<input type="text" id="modalInputClassGrade" class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs focus:ring-2 focus:ring-orange-400 focus:outline-none" placeholder="예: 2학년">
+</div>
+</div>
+<div class="flex justify-end gap-2">
+<button onclick="closeNewClassModal()" class="px-4 py-2 rounded-xl text-xs font-semibold text-slate-500 bg-slate-100 hover:bg-slate-200">취소</button>
+<button onclick="submitNewClass()" class="px-4 py-2 rounded-xl text-xs font-bold text-white bg-orange-500 hover:bg-orange-600">등록하기</button>
+</div>
+</div>
+</div>
+<!-- Add/Edit Single Student Modal -->
+<div id="studentModal" class="hidden fixed inset-0 z-50 bg-black/40 backdrop-blur-xs flex items-center justify-center p-4">
+<div class="bg-white rounded-3xl max-w-sm w-full p-6 shadow-2xl border border-slate-200">
+<h4 class="text-base font-bold text-slate-800 mb-4 flex items-center gap-2" id="studentModalTitle">
+<i class="fa-solid fa-user-plus text-orange-500"></i>
+<span>학생 정보 등록</span>
+</h4>
+<input type="hidden" id="modalStudentOriginalIndex" value="-1">
+<div class="space-y-3 mb-5">
+<div>
+<label class="block text-xs font-bold text-slate-600 mb-1">출석 번호</label>
+<input type="number" id="modalStudentNumber" class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs focus:ring-2 focus:ring-orange-400 focus:outline-none" placeholder="예: 1">
+</div>
+<div>
+<label class="block text-xs font-bold text-slate-600 mb-1">이름</label>
+<input type="text" id="modalStudentName" class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs focus:ring-2 focus:ring-orange-400 focus:outline-none" placeholder="예: 김민수">
+</div>
+<div>
+<label class="block text-xs font-bold text-slate-600 mb-1">성별</label>
+<select id="modalStudentGender" class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs focus:ring-2 focus:ring-orange-400 focus:outline-none">
+<option value="남">남학생</option>
+<option value="여">여학생</option>
+<option value="">선택안함</option>
+</select>
+</div>
+<div>
+<label class="block text-xs font-bold text-slate-600 mb-1">비고 (선택)</label>
+<input type="text" id="modalStudentNote" class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs focus:ring-2 focus:ring-orange-400 focus:outline-none" placeholder="특이사항 등">
+</div>
+</div>
+<div class="flex justify-end gap-2">
+<button onclick="closeStudentModal()" class="px-4 py-2 rounded-xl text-xs font-semibold text-slate-500 bg-slate-100 hover:bg-slate-200">취소</button>
+<button onclick="saveStudentModal()" class="px-4 py-2 rounded-xl text-xs font-bold text-white bg-orange-500 hover:bg-orange-600">저장하기</button>
+</div>
+</div>
+</div>
+<!-- Batch Paste Students Modal -->
+<div id="batchModal" class="hidden fixed inset-0 z-50 bg-black/40 backdrop-blur-xs flex items-center justify-center p-4">
+<div class="bg-white rounded-3xl max-w-md w-full p-6 shadow-2xl border border-slate-200">
+<h4 class="text-base font-bold text-slate-800 mb-2 flex items-center gap-2">
+<i class="fa-solid fa-paste text-orange-500"></i>
+<span>학생 명렬 일괄 붙여넣기 ([<span class="activeClassNameSpan"></span>])</span>
+</h4>
+<p class="text-xs text-slate-500 mb-3 leading-relaxed">
+엑셀이나 한글 명렬에서 복사하여 아래에 붙여넣으세요.<br>
+<span class="text-orange-600 font-semibold">형식:</span> 한 줄에 한 명씩 (예: <code class="bg-slate-100 px-1 py-0.5 rounded">1 김철수 남</code> 또는 <code class="bg-slate-100 px-1 py-0.5 rounded">이영희</code>)
+</p>
+<textarea id="batchTextarea" rows="8" class="w-full bg-slate-50 border border-slate-200 rounded-xl p-3 text-xs focus:ring-2 focus:ring-orange-400 focus:outline-none font-mono mb-4" placeholder="1 강민준 남&#10;2 김서아 여&#10;3 박시우 남"></textarea>
+<div class="flex justify-end gap-2">
+<button onclick="closeBatchModal()" class="px-4 py-2 rounded-xl text-xs font-semibold text-slate-500 bg-slate-100 hover:bg-slate-200">취소</button>
+<button onclick="applyBatchStudents()" class="px-4 py-2 rounded-xl text-xs font-bold text-white bg-orange-500 hover:bg-orange-600">일괄 등록 적용</button>
+</div>
+</div>
+</div>
+<!-- Add/Edit Question Modal -->
+<div id="questionModal" class="hidden fixed inset-0 z-50 bg-black/40 backdrop-blur-xs flex items-center justify-center p-4">
+<div class="bg-white rounded-3xl max-w-md w-full p-6 shadow-2xl border border-slate-200">
+<h4 class="text-base font-bold text-slate-800 mb-3 flex items-center gap-2" id="questionModalTitle">
+<i class="fa-solid fa-sliders text-orange-500"></i>
+<span>설문 문항 편집</span>
+</h4>
+<input type="hidden" id="modalQuestionIndex" value="-1">
+<div class="space-y-3 mb-4">
+<div class="grid grid-cols-2 gap-2">
+<div>
+<label class="block text-xs font-bold text-slate-600 mb-1">분류</label>
+<input type="text" id="modalQCategory" class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs focus:ring-2 focus:ring-orange-400 focus:outline-none" placeholder="예: 정서적 지지">
+</div>
+<div>
+<label class="block text-xs font-bold text-slate-600 mb-1">응답 유형</label>
+<select id="modalQType" class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs focus:ring-2 focus:ring-orange-400 focus:outline-none">
+<option value="friend_select">친구 선택</option>
+<option value="textarea">자유 서술형 (비밀 편지)</option>
+</select>
+</div>
+</div>
+<div>
+<label class="block text-xs font-bold text-slate-600 mb-1">질문 제목</label>
+<input type="text" id="modalQTitle" class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs focus:ring-2 focus:ring-orange-400 focus:outline-none">
+</div>
+<div>
+<label class="block text-xs font-bold text-slate-600 mb-1">안내 문구</label>
+<textarea id="modalQDesc" rows="2" class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs focus:ring-2 focus:ring-orange-400 focus:outline-none"></textarea>
+</div>
+<div class="grid grid-cols-2 gap-2">
+<div>
+<label class="block text-xs font-bold text-slate-600 mb-1">최대 선택 수</label>
+<input type="number" id="modalQMaxSelect" min="1" max="10" value="3" class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs focus:ring-2 focus:ring-orange-400 focus:outline-none">
+</div>
+<div class="flex items-center pt-5">
+<label class="inline-flex items-center gap-2 cursor-pointer text-xs font-bold text-slate-700">
+<input type="checkbox" id="modalQRequired" class="rounded text-orange-500 focus:ring-orange-400 w-4 h-4" checked>
+<span>필수 응답</span>
+</label>
+</div>
+</div>
+</div>
+<div class="flex justify-end gap-2">
+<button onclick="closeQuestionModal()" class="px-4 py-2 rounded-xl text-xs font-semibold text-slate-500 bg-slate-100 hover:bg-slate-200">취소</button>
+<button onclick="saveQuestionModal()" class="px-4 py-2 rounded-xl text-xs font-bold text-white bg-orange-500 hover:bg-orange-600">적용하기</button>
+</div>
+</div>
+</div>
+<!-- Dashboard JavaScript Logic -->
+<script>
+// Extract query parameters: teacherId and password
+// 로그인할 때 받은 세션으로 교사를 정합니다. 세션이 없으면 로그인 화면으로 이동합니다.
+const __login = MODU.requireLogin('teacher');
+const currentTeacherId = __login ? __login.teacherId : "";
+let adminData = {
+teacherId: currentTeacherId,
+myClasses: [],
+selectedClass: null,
+settings: {},
+students: [],
+questions: [],
+responses: [],
+analysis: {}
+};
+let networkInstance = null;
+let currentFilter = 'all';
+let rankingChartInstance = null;
+let distributionChartInstance = null;
+window.addEventListener('DOMContentLoaded', () => {
+if (!__login) return;
+fetchDashboardData();
+});
+function fetchDashboardData(classId) {
+document.getElementById('adminLoading').classList.remove('hidden');
+document.getElementById('summaryBar').classList.add('hidden');
+if (typeof google !== 'undefined' && google.script && google.script.run) {
+google.script.run
+.withSuccessHandler(onDataLoaded)
+.withFailureHandler(onDataError)
+.getTeacherDashboardData(currentTeacherId, classId || "");
+} else {
+setTimeout(() => {
+onDataLoaded(generateMockAdminData(classId));
+}, 300);
+}
+}
+function onDataLoaded(data) {
+adminData = data;
+document.getElementById('adminLoading').classList.add('hidden');
+document.getElementById('summaryBar').classList.remove('hidden');
+const activeClass = data.selectedClass || (data.myClasses && data.myClasses[0]) || { className: "내 학급", classId: "" };
+const teacherName = (activeClass && activeClass.teacherName) || data.teacherId;
+document.getElementById('topTeacherHeading').textContent = `${teacherName} 선생님의 교무실`;
+document.getElementById('topSemester').textContent = data.settings.semester || "2025-1학기";
+document.getElementById('lblCurrentClass').textContent = activeClass.className;
+document.querySelectorAll('.activeClassNameSpan').forEach(el => el.textContent = activeClass.className);
+// Populate Class Switcher Dropdown (Only this teacher's classes)
+const classSelect = document.getElementById('headerClassSelect');
+classSelect.innerHTML = (data.myClasses || []).map(c => `
+<option value="${escapeHtml(c.classId)}" ${c.classId === activeClass.classId ? 'selected' : ''}>
+🏫 ${escapeHtml(c.className)} ${c.grade ? '(' + escapeHtml(c.grade) + ')' : ''}
+</option>
+`).join('');
+// Update Summary Bar
+const totalSt = data.students.length;
+const submittedSt = data.students.filter(s => s.submitted).length;
+document.getElementById('statSubmittedCount').textContent = submittedSt;
+document.getElementById('statTotalStudents').textContent = totalSt;
+document.getElementById('tabCountStudents').textContent = totalSt;
+const mutualCount = (data.analysis && data.analysis.mutualPairs && data.analysis.mutualPairs.length) || 0;
+document.getElementById('statMutualPairs').textContent = mutualCount;
+const densityVal = (data.analysis && data.analysis.density) || 0;
+document.getElementById('statDensity').textContent = densityVal;
+const riskStudents = (data.analysis && data.analysis.studentProfiles && data.analysis.studentProfiles.filter(p => p.sociometryType.includes('Risk') || p.sociometryType.includes('주의') || p.sociometryType.includes('고립')).length) || 0;
+document.getElementById('statRiskCount').textContent = riskStudents;
+// Render Components
+renderNetwork();
+renderAnalytics();
+renderStudentsTable();
+renderQuestionsList();
+renderRawDataTable();
+}
+function onDataError(err) {
+alert("데이터 로딩 실패: " + (err.message || err));
+}
+function onClassSwitch(classId) {
+if (classId && (!adminData.selectedClass || classId !== adminData.selectedClass.classId)) {
+fetchDashboardData(classId);
+}
+}
+function switchTab(tabId) {
+const tabs = ['network', 'analytics', 'grouping', 'students', 'questions', 'rawdata'];
+tabs.forEach(t => {
+document.getElementById(`pane-${t}`).classList.add('hidden');
+document.getElementById(`tabBtn-${t}`).classList.remove('active');
+});
+document.getElementById(`pane-${tabId}`).classList.remove('hidden');
+document.getElementById(`tabBtn-${tabId}`).classList.add('active');
+if (tabId === 'network' && networkInstance) {
+setTimeout(() => networkInstance.fit(), 100);
+}
+}
+// --- Teacher Class CRUD ---
+function openNewClassModal() {
+document.getElementById('modalInputClassName').value = "";
+document.getElementById('modalInputClassGrade').value = "";
+document.getElementById('newClassModal').classList.remove('hidden');
+setTimeout(() => document.getElementById('modalInputClassName').focus(), 100);
+}
+function closeNewClassModal() {
+document.getElementById('newClassModal').classList.add('hidden');
+}
+function submitNewClass() {
+const name = document.getElementById('modalInputClassName').value.trim();
+const grade = document.getElementById('modalInputClassGrade').value.trim();
+if (!name) {
+alert("학급명을 입력해주세요.");
+return;
+}
+if (typeof google !== 'undefined' && google.script && google.script.run) {
+google.script.run
+.withSuccessHandler(res => {
+alert(res.message);
+closeNewClassModal();
+fetchDashboardData(res.classId);
+})
+.withFailureHandler(err => alert("학급 추가 실패: " + err.message))
+.addTeacherClass(currentTeacherId, { className: name, grade: grade });
+} else {
+alert(`[로컬 테스트] 학급 [${name}] 추가 완료`);
+closeNewClassModal();
+fetchDashboardData("");
+}
+}
+function deleteCurrentClass() {
+const activeClass = adminData.selectedClass;
+if (!activeClass) return;
+if (confirm(`정말 [${activeClass.className}] 학급을 삭제하시겠습니까? (선생님 본인의 학급 데이터만 삭제됩니다)`)) {
+if (typeof google !== 'undefined' && google.script && google.script.run) {
+google.script.run
+.withSuccessHandler(res => {
+alert(res.message);
+fetchDashboardData("");
+})
+.withFailureHandler(err => alert("삭제 실패: " + err.message))
+.deleteTeacherClass(currentTeacherId, activeClass.classId);
+} else {
+alert(`[로컬 테스트] 학급 [${activeClass.className}] 삭제`);
+fetchDashboardData("");
+}
+}
+}
+// --- 1. Network Visualization ---
+function renderNetwork() {
+const container = document.getElementById('network-container');
+if (!adminData.analysis || !adminData.analysis.studentProfiles || adminData.analysis.studentProfiles.length === 0) {
+container.innerHTML = '<div class="p-8 text-center text-slate-400">등록된 학생이 없거나 분석할 데이터가 없습니다. [학생 명렬 관리] 탭에서 학생을 등록해 주세요.</div>';
+return;
+}
+const profiles = adminData.analysis.studentProfiles;
+const edgesRaw = adminData.analysis.edges || [];
+const nodes = profiles.map(p => {
+const inDeg = p.inDegree || 0;
+let color = '#FBBF24';
+if (p.sociometryType.includes('Star') || p.sociometryType.includes('인기')) color = '#34D399';
+else if (p.sociometryType.includes('Risk') || p.sociometryType.includes('주의')) color = '#F87171';
+else if (p.sociometryType.includes('고립')) color = '#CBD5E1';
+return {
+id: p.name,
+label: `${p.name}\n(${inDeg}표)`,
+shape: 'circle',
+size: Math.min(38, Math.max(16, 16 + inDeg * 3)),
+color: { background: color, border: '#ffffff', highlight: { background: '#FF7849', border: '#ffffff' } },
+font: { size: 12, face: 'Noto Sans KR', color: '#1E293B', bold: true },
+borderWidth: 2,
+shadow: { enabled: true, color: 'rgba(0,0,0,0.1)', size: 5, x: 2, y: 2 }
+};
+});
+const filteredEdges = edgesRaw.filter(e => {
+if (currentFilter === 'all') return true;
+if (currentFilter === 'emotional') return e.qId.includes('emotional') || e.category.includes('정서');
+if (currentFilter === 'activity') return e.qId.includes('activity') || e.category.includes('활동');
+if (currentFilter === 'lunch') return e.qId.includes('lunch') || e.category.includes('일상') || e.category.includes('접촉');
+if (currentFilter === 'best') return e.qId.includes('best') || e.category.includes('단짝');
+if (currentFilter === 'uncomfortable') return e.isUncomfortable;
+return true;
+});
+const edges = filteredEdges.map(e => {
+let edgeColor = '#94A3B8';
+let dashes = false;
+let width = 1.5;
+if (e.isUncomfortable) {
+edgeColor = '#EF4444';
+dashes = [4, 4];
+width = 2;
+} else if (e.qId.includes('best')) {
+edgeColor = '#F59E0B';
+width = 3;
+} else if (e.qId.includes('emotional')) {
+edgeColor = '#F43F5E';
+} else if (e.qId.includes('activity')) {
+edgeColor = '#3B82F6';
+}
+return {
+from: e.from,
+to: e.to,
+color: { color: edgeColor, highlight: '#FF7849' },
+arrows: { to: { enabled: true, scaleFactor: 0.6 } },
+dashes: dashes,
+width: width,
+smooth: { type: 'curvedCW', roundness: 0.15 }
+};
+});
+const data = { nodes: new vis.DataSet(nodes), edges: new vis.DataSet(edges) };
+const options = {
+physics: {
+solver: 'forceAtlas2Based',
+forceAtlas2Based: { gravitationalConstant: -50, centralGravity: 0.01, springLength: 90, springConstant: 0.08 },
+stabilization: { iterations: 120 }
+},
+interaction: { hover: true, tooltipDelay: 100 }
+};
+networkInstance = new vis.Network(container, data, options);
+networkInstance.on("click", function (params) {
+if (params.nodes.length > 0) inspectStudent(params.nodes[0]);
+});
+}
+function filterNetwork(filterType) {
+currentFilter = filterType;
+['all', 'emotional', 'activity', 'lunch', 'best', 'uncomfortable'].forEach(b => {
+const el = document.getElementById(`btnFilter-${b}`);
+el.className = b === filterType ? 'px-3 py-1.5 rounded-xl font-bold bg-slate-800 text-white shadow-xs' : 'px-3 py-1.5 rounded-xl font-semibold bg-slate-100 text-slate-600 hover:bg-slate-200';
+});
+renderNetwork();
+}
+function resetNetworkPhysics() {
+if (networkInstance) networkInstance.fit();
+}
+function inspectStudent(studentName) {
+const profile = (adminData.analysis.studentProfiles || []).find(p => p.name === studentName);
+if (!profile) return;
+const receivedEdges = (adminData.analysis.edges || []).filter(e => e.to === studentName);
+const mutuals = (adminData.analysis.mutualPairs || []).filter(m => m.pair.includes(studentName)).map(m => m.pair[0] === studentName ? m.pair[1] : m.pair[0]);
+let html = `
+<div class="text-left space-y-3">
+<div class="flex items-center gap-2.5 pb-2 border-b border-slate-200">
+<div class="w-10 h-10 rounded-2xl bg-orange-100 text-orange-600 flex items-center justify-center text-base font-bold shadow-xs">
+${profile.gender === '여' ? '👧' : '👦'}
+</div>
+<div>
+<div class="text-sm font-bold text-slate-800">${profile.number ? profile.number + '번 ' : ''}${profile.name}</div>
+<span class="inline-block px-2 py-0.5 rounded-full text-[10px] font-bold ${
+profile.sociometryType.includes('Star') ? 'bg-emerald-100 text-emerald-700' :
+profile.sociometryType.includes('Risk') ? 'bg-rose-100 text-rose-700' :
+profile.sociometryType.includes('고립') ? 'bg-amber-100 text-amber-700' : 'bg-slate-200 text-slate-700'
+}">${profile.sociometryType}</span>
+</div>
+</div>
+<div class="grid grid-cols-2 gap-2 text-center text-xs">
+<div class="p-2 rounded-xl bg-white border border-slate-200">
+<span class="text-slate-400 block text-[10px]">받은 긍정 지목</span>
+<span class="text-sm font-extrabold text-orange-600">${profile.inDegree}회</span>
+</div>
+<div class="p-2 rounded-xl bg-white border border-slate-200">
+<span class="text-slate-400 block text-[10px]">불편·갈등 언급</span>
+<span class="text-sm font-extrabold text-rose-600">${profile.uncomfortableCount}회</span>
+</div>
+</div>
+<div>
+<div class="text-[11px] font-bold text-slate-500 mb-1 flex items-center gap-1">
+<i class="fa-solid fa-heart text-rose-400"></i>
+<span>상호 단짝 관계</span>
+</div>
+<div class="flex flex-wrap gap-1">
+${mutuals.length > 0
+? mutuals.map(m => `<span class="px-2 py-0.5 rounded-lg bg-rose-50 border border-rose-200 text-rose-700 text-xs font-semibold">💖 ${m}</span>`).join('')
+: '<span class="text-xs text-slate-400">아직 양방향 단짝이 없습니다</span>'}
+</div>
+</div>
+<div>
+<div class="text-[11px] font-bold text-slate-500 mb-1">나를 긍정 지목해준 친구들:</div>
+<div class="max-h-28 overflow-y-auto custom-scrollbar p-1.5 bg-white rounded-xl border border-slate-200 space-y-1 text-xs">
+${receivedEdges.filter(e => !e.isUncomfortable).length > 0
+? receivedEdges.filter(e => !e.isUncomfortable).map(e => `
+<div class="flex justify-between items-center text-[11px]">
+<span class="font-semibold text-slate-700">${e.from}</span>
+<span class="text-[10px] text-slate-400">${e.category || '지지'}</span>
+</div>
+`).join('')
+: '<span class="text-slate-400 text-[11px]">아직 지목 내역이 없습니다.</span>'}
+</div>
+</div>
+</div>
+`;
+document.getElementById('studentDetailContent').innerHTML = html;
+}
+// --- 2. Analytics & Charts ---
+function renderAnalytics() {
+const profiles = adminData.analysis.studentProfiles || [];
+const container = document.getElementById('sociometryCategoryGrid');
+const stars = profiles.filter(p => p.sociometryType.includes('Star') || p.sociometryType.includes('인기'));
+const averages = profiles.filter(p => p.sociometryType.includes('보통'));
+const isolated = profiles.filter(p => p.sociometryType.includes('고립') || (p.inDegree === 0 && p.uncomfortableCount === 0));
+const risks = profiles.filter(p => p.sociometryType.includes('Risk') || p.sociometryType.includes('주의') || p.uncomfortableCount >= 2);
+container.innerHTML = `
+<div class="p-4 rounded-2xl bg-emerald-50/70 border border-emerald-200">
+<div class="flex items-center justify-between mb-2">
+<span class="text-xs font-bold text-emerald-800">인기아 (Star)</span>
+<span class="w-6 h-6 rounded-full bg-emerald-200 text-emerald-800 text-xs font-extrabold flex items-center justify-center">${stars.length}</span>
+</div>
+<p class="text-[11px] text-emerald-600 mb-3">다수의 친구들에게 긍정적 지지를 받는 학급 리더군</p>
+<div class="flex flex-wrap gap-1">
+${stars.map(s => `<span class="px-2 py-1 rounded-lg bg-white text-emerald-700 font-bold text-xs border border-emerald-200 shadow-xs">${s.name} (${s.inDegree}표)</span>`).join('') || '<span class="text-xs text-slate-400">-</span>'}
+</div>
+</div>
+<div class="p-4 rounded-2xl bg-amber-50/70 border border-amber-200">
+<div class="flex items-center justify-between mb-2">
+<span class="text-xs font-bold text-amber-800">보통아 (Average)</span>
+<span class="w-6 h-6 rounded-full bg-amber-200 text-amber-800 text-xs font-extrabold flex items-center justify-center">${averages.length}</span>
+</div>
+<p class="text-[11px] text-amber-600 mb-3">안정적인 소수 관계망을 형성하고 있는 학생</p>
+<div class="flex flex-wrap gap-1">
+${averages.map(s => `<span class="px-2 py-1 rounded-lg bg-white text-amber-700 font-semibold text-xs border border-amber-200 shadow-xs">${s.name}</span>`).join('') || '<span class="text-xs text-slate-400">-</span>'}
+</div>
+</div>
+<div class="p-4 rounded-2xl bg-slate-100 border border-slate-300">
+<div class="flex items-center justify-between mb-2">
+<span class="text-xs font-bold text-slate-800">고립아 (Isolated)</span>
+<span class="w-6 h-6 rounded-full bg-slate-200 text-slate-800 text-xs font-extrabold flex items-center justify-center">${isolated.length}</span>
+</div>
+<p class="text-[11px] text-slate-500 mb-3">친구들의 지목을 받지 못해 자연스러운 관심과 연결이 필요한 학생</p>
+<div class="flex flex-wrap gap-1">
+${isolated.map(s => `<span class="px-2 py-1 rounded-lg bg-white text-slate-700 font-bold text-xs border border-slate-300 shadow-xs">${s.name}</span>`).join('') || '<span class="text-xs text-slate-400">없음</span>'}
+</div>
+</div>
+<div class="p-4 rounded-2xl bg-rose-50/70 border border-rose-200">
+<div class="flex items-center justify-between mb-2">
+<span class="text-xs font-bold text-rose-800">관계 갈등·주의군 (Risk)</span>
+<span class="w-6 h-6 rounded-full bg-rose-200 text-rose-800 text-xs font-extrabold flex items-center justify-center">${risks.length}</span>
+</div>
+<p class="text-[11px] text-rose-600 mb-3">어려움/불편 관계 지목이 있거나 소외 위험이 감지된 학생</p>
+<div class="flex flex-wrap gap-1">
+${risks.map(s => `<span class="px-2 py-1 rounded-lg bg-white text-rose-700 font-bold text-xs border border-rose-300 shadow-xs">${s.name} (불편 ${s.uncomfortableCount}회)</span>`).join('') || '<span class="text-xs text-slate-400">없음</span>'}
+</div>
+</div>
+`;
+renderCharts(profiles, stars.length, averages.length, isolated.length, risks.length);
+const mutualContainer = document.getElementById('mutualPairsListContainer');
+const mutuals = adminData.analysis.mutualPairs || [];
+if (mutuals.length === 0) {
+mutualContainer.innerHTML = '<div class="col-span-full text-xs text-slate-400 py-4 text-center">아직 뚜렷한 상호 단짝 지목 쌍이 감지되지 않았습니다.</div>';
+} else {
+mutualContainer.innerHTML = mutuals.map(m => `
+<div class="p-3 rounded-2xl bg-slate-50 border border-slate-200 flex items-center justify-between">
+<div class="flex items-center gap-2">
+<span class="text-base">🤝</span>
+<span class="text-xs font-bold text-slate-800">${m.pair[0]}</span>
+<i class="fa-solid fa-arrows-left-right text-xs text-rose-400"></i>
+<span class="text-xs font-bold text-slate-800">${m.pair[1]}</span>
+</div>
+<span class="px-2 py-0.5 rounded-full bg-rose-100 text-rose-700 text-[10px] font-extrabold">친밀도 ${m.weight}</span>
+</div>
+`).join('');
+}
+}
+function renderCharts(profiles, starCount, avgCount, isoCount, riskCount) {
+const topProfiles = [...profiles].sort((a, b) => b.inDegree - a.inDegree).slice(0, 8);
+const ctxBar = document.getElementById('rankingChart').getContext('2d');
+if (rankingChartInstance) rankingChartInstance.destroy();
+rankingChartInstance = new Chart(ctxBar, {
+type: 'bar',
+data: {
+labels: topProfiles.map(p => p.name),
+datasets: [{
+label: '받은 긍정 지목 수',
+data: topProfiles.map(p => p.inDegree),
+backgroundColor: '#FF7849',
+borderRadius: 8
+}]
+},
+options: {
+responsive: true,
+maintainAspectRatio: false,
+plugins: { legend: { display: false } },
+scales: { y: { beginAtZero: true, ticks: { stepSize: 1 } } }
+}
+});
+const ctxPie = document.getElementById('distributionChart').getContext('2d');
+if (distributionChartInstance) distributionChartInstance.destroy();
+distributionChartInstance = new Chart(ctxPie, {
+type: 'doughnut',
+data: {
+labels: ['인기아', '보통아', '고립아', '갈등/주의군'],
+datasets: [{
+data: [starCount, avgCount, isoCount, riskCount],
+backgroundColor: ['#34D399', '#FBBF24', '#94A3B8', '#F87171'],
+borderWidth: 2,
+borderColor: '#ffffff'
+}]
+},
+options: {
+responsive: true,
+maintainAspectRatio: false,
+plugins: { legend: { position: 'bottom', labels: { boxWidth: 12, font: { size: 11 } } } },
+cutout: '65%'
+}
+});
+}
+// --- 3. Smart Grouping ---
+function generateSmartGroups() {
+const groupSize = parseInt(document.getElementById('groupSizeSelect').value, 10) || 4;
+const profiles = [...(adminData.analysis.studentProfiles || [])];
+if (profiles.length === 0) {
+alert("편성할 학생 데이터가 없습니다.");
+return;
+}
+const stars = profiles.filter(p => p.sociometryType.includes('Star') || p.sociometryType.includes('인기'));
+const risks = profiles.filter(p => p.sociometryType.includes('Risk') || p.sociometryType.includes('고립') || p.inDegree === 0);
+const normals = profiles.filter(p => !stars.includes(p) && !risks.includes(p));
+const numGroups = Math.ceil(profiles.length / groupSize);
+const groups = Array.from({ length: numGroups }, () => []);
+stars.forEach((s, i) => groups[i % numGroups].push(s));
+risks.forEach(r => {
+groups.sort((a, b) => a.length - b.length);
+groups[0].push(r);
+});
+normals.forEach(n => {
+groups.sort((a, b) => a.length - b.length);
+groups[0].push(n);
+});
+const container = document.getElementById('smartGroupsContainer');
+container.innerHTML = groups.map((grp, idx) => `
+<div class="p-4 rounded-2xl bg-white border border-slate-200 shadow-xs space-y-3">
+<div class="flex items-center justify-between pb-2 border-b border-slate-100">
+<span class="text-sm font-extrabold text-slate-800 flex items-center gap-1.5">
+<span class="w-6 h-6 rounded-full bg-orange-100 text-orange-600 text-xs flex items-center justify-center">${idx + 1}</span>
+<span>모둠 ${idx + 1}</span>
+</span>
+<span class="text-xs text-slate-400 font-semibold">${grp.length}명</span>
+</div>
+<div class="space-y-1.5">
+${grp.map(st => `
+<div class="flex items-center justify-between p-2 rounded-xl bg-slate-50 text-xs">
+<span class="font-bold text-slate-700">${st.name}</span>
+<span class="text-[10px] px-2 py-0.5 rounded-full ${
+st.sociometryType.includes('Star') ? 'bg-emerald-100 text-emerald-700' :
+st.sociometryType.includes('Risk') ? 'bg-rose-100 text-rose-700' : 'bg-slate-200 text-slate-600'
+}">${st.sociometryType.split(' ')[0]}</span>
+</div>
+`).join('')}
+</div>
+</div>
+`).join('');
+}
+// --- 4. Student Table & CRUD for Selected Class ---
+function renderStudentsTable() {
+const tbody = document.getElementById('studentTableBody');
+const list = adminData.students || [];
+const currentClassTitle = (adminData.selectedClass && adminData.selectedClass.className) || "내 학급";
+if (list.length === 0) {
+tbody.innerHTML = `<tr><td colspan="6" class="text-center py-8 text-slate-400">[${escapeHtml(currentClassTitle)}] 에 등록된 학생이 없습니다. 상단 버튼으로 학생을 추가하세요.</td></tr>`;
+return;
+}
+tbody.innerHTML = list.map((st, idx) => `
+<tr class="hover:bg-slate-50 transition">
+<td class="px-4 py-3 text-center font-bold text-slate-700">${st.number || (idx + 1)}</td>
+<td class="px-4 py-3 font-semibold text-slate-800">${escapeHtml(st.name)}</td>
+<td class="px-4 py-3 text-center">
+<span class="px-2 py-0.5 rounded-full text-[11px] font-semibold ${st.gender === '남' ? 'bg-blue-50 text-blue-600' : st.gender === '여' ? 'bg-pink-50 text-pink-600' : 'bg-slate-100 text-slate-500'}">${st.gender || '-'}</span>
+</td>
+<td class="px-4 py-3">
+${st.submitted
+? '<span class="inline-flex items-center gap-1 text-emerald-600 font-bold text-[11px]"><i class="fa-solid fa-circle-check"></i> 제출 완료</span>'
+: '<span class="inline-flex items-center gap-1 text-amber-500 font-semibold text-[11px]"><i class="fa-solid fa-clock"></i> 미제출</span>'}
+</td>
+<td class="px-4 py-3 text-slate-400 text-[11px]">${escapeHtml(st.note || '-')}</td>
+<td class="px-4 py-3 text-center space-x-1">
+<button onclick="openEditStudentModal(${idx})" class="p-1.5 text-slate-400 hover:text-orange-500 transition" title="수정"><i class="fa-solid fa-pen-to-square"></i></button>
+<button onclick="deleteStudent(${idx})" class="p-1.5 text-slate-400 hover:text-rose-500 transition" title="삭제"><i class="fa-solid fa-trash-can"></i></button>
+</td>
+</tr>
+`).join('');
+}
+function openAddStudentModal() {
+const activeClass = adminData.selectedClass || { className: "학급" };
+document.getElementById('modalStudentOriginalIndex').value = "-1";
+document.getElementById('studentModalTitle').innerHTML = `<i class="fa-solid fa-user-plus text-orange-500"></i><span>[${escapeHtml(activeClass.className)}] 학생 개별 등록</span>`;
+document.getElementById('modalStudentNumber').value = (adminData.students.length + 1);
+document.getElementById('modalStudentName').value = "";
+document.getElementById('modalStudentGender').value = "남";
+document.getElementById('modalStudentNote').value = "";
+document.getElementById('studentModal').classList.remove('hidden');
+}
+function openEditStudentModal(idx) {
+const st = adminData.students[idx];
+if (!st) return;
+document.getElementById('modalStudentOriginalIndex').value = idx;
+document.getElementById('studentModalTitle').innerHTML = '<i class="fa-solid fa-user-pen text-orange-500"></i><span>학생 정보 수정</span>';
+document.getElementById('modalStudentNumber').value = st.number || (idx + 1);
+document.getElementById('modalStudentName').value = st.name || "";
+document.getElementById('modalStudentGender').value = st.gender || "";
+document.getElementById('modalStudentNote').value = st.note || "";
+document.getElementById('studentModal').classList.remove('hidden');
+}
+function closeStudentModal() {
+document.getElementById('studentModal').classList.add('hidden');
+}
+function saveStudentModal() {
+const idx = parseInt(document.getElementById('modalStudentOriginalIndex').value, 10);
+const number = document.getElementById('modalStudentNumber').value;
+const name = document.getElementById('modalStudentName').value.trim();
+const gender = document.getElementById('modalStudentGender').value;
+const note = document.getElementById('modalStudentNote').value.trim();
+if (!name) {
+alert("이름을 입력해주세요.");
+return;
+}
+if (idx >= 0) {
+adminData.students[idx].number = number;
+adminData.students[idx].name = name;
+adminData.students[idx].gender = gender;
+adminData.students[idx].note = note;
+} else {
+adminData.students.push({
+classId: adminData.selectedClass ? adminData.selectedClass.classId : "",
+number: number,
+name: name,
+gender: gender,
+note: note,
+submitted: false
+});
+}
+closeStudentModal();
+persistStudentsToServer();
+}
+function deleteStudent(idx) {
+if (confirm(`'${adminData.students[idx].name}' 학생을 명렬에서 삭제하시겠습니까?`)) {
+adminData.students.splice(idx, 1);
+persistStudentsToServer();
+}
+}
+function openBatchModal() {
+document.getElementById('batchTextarea').value = "";
+document.getElementById('batchModal').classList.remove('hidden');
+}
+function closeBatchModal() {
+document.getElementById('batchModal').classList.add('hidden');
+}
+function applyBatchStudents() {
+const text = document.getElementById('batchTextarea').value.trim();
+if (!text) {
+alert("붙여넣을 텍스트가 없습니다.");
+return;
+}
+const activeClass = adminData.selectedClass;
+if (!activeClass) {
+alert("선택된 학급이 없습니다.");
+return;
+}
+const lines = text.split('\n');
+const newStudents = [];
+lines.forEach((line, idx) => {
+const clean = line.trim();
+if (!clean) return;
+const tokens = clean.split(/[\s,\t]+/);
+let num = idx + 1;
+let name = "";
+let gender = "";
+if (tokens.length === 1) {
+name = tokens[0];
+} else if (!isNaN(tokens[0])) {
+num = parseInt(tokens[0], 10);
+name = tokens[1] || "";
+gender = tokens[2] || "";
+} else {
+name = tokens[0];
+gender = tokens[1] || "";
+}
+if (name) {
+newStudents.push({
+classId: activeClass.classId,
+number: num,
+name: name,
+gender: gender.includes('남') ? '남' : gender.includes('여') ? '여' : '',
+note: '',
+submitted: false
+});
+}
+});
+if (newStudents.length === 0) {
+alert("유효한 학생 이름을 찾지 못했습니다.");
+return;
+}
+if (confirm(`[${activeClass.className}] 에 총 ${newStudents.length}명의 학생 명렬을 저장하시겠습니까?`)) {
+adminData.students = newStudents;
+closeBatchModal();
+persistStudentsToServer();
+}
+}
+function persistStudentsToServer() {
+renderStudentsTable();
+document.getElementById('tabCountStudents').textContent = adminData.students.length;
+const activeClassId = adminData.selectedClass ? adminData.selectedClass.classId : "";
+if (typeof google !== 'undefined' && google.script && google.script.run) {
+google.script.run
+.withSuccessHandler(() => {
+alert(`학생 명렬이 안전하게 저장되었습니다.`);
+fetchDashboardData(activeClassId);
+})
+.withFailureHandler(err => alert("저장 실패: " + err.message))
+.saveTeacherStudents(currentTeacherId, activeClassId, adminData.students);
+}
+}
+// --- 5. Questions Customization ---
+function renderQuestionsList() {
+const container = document.getElementById('questionsListContainer');
+const list = adminData.questions || [];
+if (list.length === 0) {
+container.innerHTML = '<div class="text-center py-8 text-slate-400">등록된 질문 문항이 없습니다.</div>';
+return;
+}
+container.innerHTML = list.map((q, idx) => `
+<div class="p-4 rounded-2xl bg-slate-50 border border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+<div class="flex items-start gap-3">
+<span class="w-7 h-7 rounded-xl bg-orange-100 text-orange-600 font-extrabold text-xs flex items-center justify-center mt-0.5">${idx + 1}</span>
+<div>
+<div class="flex items-center gap-2">
+<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-200 text-slate-700">${escapeHtml(q.category)}</span>
+<span class="text-xs font-bold text-slate-800">${escapeHtml(q.title)}</span>
+${q.required ? '<span class="text-rose-500 text-[10px] font-bold">*필수</span>' : '<span class="text-slate-400 text-[10px]">선택</span>'}
+</div>
+<p class="text-[11px] text-slate-400 mt-1">${escapeHtml(q.description)}</p>
+<div class="text-[10px] text-slate-400 mt-1 flex items-center gap-2">
+<span>유형: ${q.type === 'friend_select' ? '친구 선택' : '서술형'}</span>
+<span>•</span>
+<span>최대 선택: ${q.maxSelect || 3}명</span>
+</div>
+</div>
+</div>
+<div class="flex items-center gap-1 self-end sm:self-center">
+<button onclick="moveQuestion(${idx}, -1)" class="p-1.5 text-slate-400 hover:text-slate-700 ${idx === 0 ? 'opacity-30 cursor-not-allowed' : ''}"><i class="fa-solid fa-chevron-up"></i></button>
+<button onclick="moveQuestion(${idx}, 1)" class="p-1.5 text-slate-400 hover:text-slate-700 ${idx === list.length - 1 ? 'opacity-30 cursor-not-allowed' : ''}"><i class="fa-solid fa-chevron-down"></i></button>
+<button onclick="openEditQuestionModal(${idx})" class="p-1.5 text-slate-400 hover:text-orange-500"><i class="fa-solid fa-pen-to-square"></i></button>
+<button onclick="deleteQuestion(${idx})" class="p-1.5 text-slate-400 hover:text-rose-500"><i class="fa-solid fa-trash-can"></i></button>
+</div>
+</div>
+`).join('');
+}
+function openAddQuestionModal() {
+document.getElementById('modalQuestionIndex').value = "-1";
+document.getElementById('questionModalTitle').innerHTML = '<i class="fa-solid fa-plus text-orange-500"></i><span>새 문항 추가</span>';
+document.getElementById('modalQCategory').value = "정서적 지지";
+document.getElementById('modalQType').value = "friend_select";
+document.getElementById('modalQTitle').value = "";
+document.getElementById('modalQDesc').value = "";
+document.getElementById('modalQMaxSelect').value = "3";
+document.getElementById('modalQRequired').checked = true;
+document.getElementById('questionModal').classList.remove('hidden');
+}
+function openEditQuestionModal(idx) {
+const q = adminData.questions[idx];
+if (!q) return;
+document.getElementById('modalQuestionIndex').value = idx;
+document.getElementById('questionModalTitle').innerHTML = '<i class="fa-solid fa-pen text-orange-500"></i><span>문항 편집</span>';
+document.getElementById('modalQCategory').value = q.category || "";
+document.getElementById('modalQType').value = q.type || "friend_select";
+document.getElementById('modalQTitle').value = q.title || "";
+document.getElementById('modalQDesc').value = q.description || "";
+document.getElementById('modalQMaxSelect').value = q.maxSelect || 3;
+document.getElementById('modalQRequired').checked = !!q.required;
+document.getElementById('questionModal').classList.remove('hidden');
+}
+function closeQuestionModal() {
+document.getElementById('questionModal').classList.add('hidden');
+}
+function saveQuestionModal() {
+const idx = parseInt(document.getElementById('modalQuestionIndex').value, 10);
+const category = document.getElementById('modalQCategory').value.trim() || "일반";
+const type = document.getElementById('modalQType').value;
+const title = document.getElementById('modalQTitle').value.trim();
+const desc = document.getElementById('modalQDesc').value.trim();
+const maxSelect = parseInt(document.getElementById('modalQMaxSelect').value, 10) || 3;
+const required = document.getElementById('modalQRequired').checked;
+if (!title) {
+alert("질문 제목을 입력해 주세요.");
+return;
+}
+if (idx >= 0) {
+adminData.questions[idx] = {
+...adminData.questions[idx],
+category, type, title, description: desc, maxSelect, required
+};
+} else {
+adminData.questions.push({
+id: "q_" + Date.now(),
+category, type, title, description: desc, maxSelect, required,
+order: adminData.questions.length + 1
+});
+}
+closeQuestionModal();
+renderQuestionsList();
+}
+function moveQuestion(idx, delta) {
+const target = idx + delta;
+if (target < 0 || target >= adminData.questions.length) return;
+const temp = adminData.questions[idx];
+adminData.questions[idx] = adminData.questions[target];
+adminData.questions[target] = temp;
+renderQuestionsList();
+}
+function deleteQuestion(idx) {
+if (confirm(`'${adminData.questions[idx].title}' 질문을 삭제하시겠습니까?`)) {
+adminData.questions.splice(idx, 1);
+renderQuestionsList();
+}
+}
+function restoreDefaultQuestions() {
+if (confirm("모든 질문을 기본 권장 문항(5대 영역)으로 초기화하시겠습니까?")) {
+adminData.questions = [
+{ id: "q_emotional", category: "정서적 지지", title: "마음이 편안하고 따뜻해지는 친구", description: "함께 있으면 편안하고 기분 좋아지는 친구를 떠올려보세요.", type: "friend_select", maxSelect: 3, required: true },
+{ id: "q_activity", category: "모둠/활동", title: "함께 공부하거나 놀고 싶은 친구", description: "모둠 활동이나 과제, 보드게임 등을 같이 하고 싶은 친구예요.", type: "friend_select", maxSelect: 3, required: true },
+{ id: "q_lunch", category: "일상 접촉", title: "점심시간이나 쉬는 시간에 주로 어울리는 친구", description: "학교에서 자주 대화를 나누거나 식사를 함께하는 친구를 골라보세요.", type: "friend_select", maxSelect: 3, required: true },
+{ id: "q_best", category: "단짝(친밀)", title: "나에게 가장 힘이 되는 절친한 친구", description: "내 마음에 가장 소중한 친구 1~3명을 골라주세요.", type: "friend_select", maxSelect: 3, required: true },
+{ id: "q_uncomfortable", category: "배려와 소통", title: "조금 더 친해지거나 이해하고 싶은 친구", description: "아직 어색하거나 소통하기 조금 조심스러웠던 친구가 있다면 적어주세요. (비밀보장)", type: "friend_select", maxSelect: 3, required: false },
+{ id: "q_secret", category: "마음 우체통", title: "선생님께만 전하고 싶은 나의 속마음", description: "요즘 나의 기분이나 고민, 선생님께 전하고 싶은 말을 자유롭게 써보세요.", type: "textarea", maxSelect: 1, required: false }
+];
+renderQuestionsList();
+}
+}
+function saveAllQuestions() {
+const btn = document.getElementById('btnSaveQuestions');
+btn.disabled = true;
+btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> 저장 중...';
+const activeClassId = adminData.selectedClass ? adminData.selectedClass.classId : "";
+if (typeof google !== 'undefined' && google.script && google.script.run) {
+google.script.run
+.withSuccessHandler(() => {
+btn.disabled = false;
+btn.innerHTML = '<i class="fa-solid fa-floppy-disk"></i> 문항 변경사항 서버에 최종 저장';
+alert("설문 문항이 구글 스프레드시트에 성공적으로 저장되었습니다!");
+})
+.withFailureHandler(err => {
+btn.disabled = false;
+btn.innerHTML = '<i class="fa-solid fa-floppy-disk"></i> 문항 변경사항 서버에 최종 저장';
+alert("문항 저장 실패: " + err.message);
+})
+.saveTeacherQuestions(currentTeacherId, activeClassId, adminData.questions);
+} else {
+setTimeout(() => {
+btn.disabled = false;
+btn.innerHTML = '<i class="fa-solid fa-floppy-disk"></i> 문항 변경사항 서버에 최종 저장';
+alert("[로컬 테스트] 문항이 저장되었습니다.");
+}, 500);
+}
+}
+// --- 6. Raw Data & CSV Export ---
+function renderRawDataTable() {
+const tbody = document.getElementById('rawDataTableBody');
+const list = adminData.responses || [];
+const currentClassTitle = (adminData.selectedClass && adminData.selectedClass.className) || "내 학급";
+if (list.length === 0) {
+tbody.innerHTML = `<tr><td colspan="8" class="text-center py-8 text-slate-400">[${escapeHtml(currentClassTitle)}] 에 제출된 설문 응답이 없습니다.</td></tr>`;
+return;
+}
+tbody.innerHTML = list.map(r => {
+const emotional = (r.answers.q_emotional || []).join(', ') || '-';
+const activity = (r.answers.q_activity || []).join(', ') || '-';
+const lunch = (r.answers.q_lunch || []).join(', ') || '-';
+const best = (r.answers.q_best || []).join(', ') || '-';
+const uncomfortable = (r.answers.q_uncomfortable || []).join(', ') || '-';
+const secret = r.answers.q_secret || '-';
+return `
+<tr class="hover:bg-slate-50 transition">
+<td class="px-3 py-2.5 text-slate-400 text-[10px] whitespace-nowrap">${r.timestamp || '-'}</td>
+<td class="px-3 py-2.5 font-bold text-slate-800">${escapeHtml(r.name)}</td>
+<td class="px-3 py-2.5 text-slate-600">${escapeHtml(emotional)}</td>
+<td class="px-3 py-2.5 text-slate-600">${escapeHtml(activity)}</td>
+<td class="px-3 py-2.5 text-slate-600">${escapeHtml(lunch)}</td>
+<td class="px-3 py-2.5 text-rose-600 font-semibold">${escapeHtml(best)}</td>
+<td class="px-3 py-2.5 text-red-600">${escapeHtml(uncomfortable)}</td>
+<td class="px-3 py-2.5 text-slate-700 italic max-w-xs truncate" title="${escapeHtml(secret)}">${escapeHtml(secret)}</td>
+</tr>
+`;
+}).join('');
+}
+function exportToCsv() {
+const list = adminData.responses || [];
+if (list.length === 0) {
+alert("다운로드할 응답 데이터가 없습니다.");
+return;
+}
+const activeClass = adminData.selectedClass || { className: "내학급" };
+let csv = "제출일시,학급,번호,이름,성별,정서적지지,모둠활동,점심일상,단짝친구,불편친구,비밀마음\n";
+list.forEach(r => {
+const emotional = (r.answers.q_emotional || []).join(';');
+const activity = (r.answers.q_activity || []).join(';');
+const lunch = (r.answers.q_lunch || []).join(';');
+const best = (r.answers.q_best || []).join(';');
+const uncomfortable = (r.answers.q_uncomfortable || []).join(';');
+const secret = (r.answers.q_secret || "").replace(/"/g, '""');
+csv += `"${r.timestamp}","${activeClass.className}","${r.number || ''}","${r.name}","${r.gender || ''}","${emotional}","${activity}","${lunch}","${best}","${uncomfortable}","${secret}"\n`;
+});
+const blob = new Blob(["\uFEFF" + csv], { type: 'text/csv;charset=utf-8;' });
+const url = URL.createObjectURL(blob);
+const a = document.createElement('a');
+a.href = url;
+a.download = `${activeClass.className}_관계망_설문응답_${new Date().toISOString().slice(0, 10)}.csv`;
+a.click();
+}
+function safeNavigate(view) {
+MODU.go(view);
+}
+function handleLogout() {
+if (confirm("로그아웃 하시겠습니까?")) {
+MODU.logout();
+}
+}
+function escapeHtml(str) {
+if (!str) return '';
+return String(str)
+.replace(/&/g, '&amp;')
+.replace(/</g, '&lt;')
+.replace(/>/g, '&gt;')
+.replace(/"/g, '&quot;')
+.replace(/'/g, '&#039;');
+}
+function generateMockAdminData(targetClassId) {
+return {
+teacherId: currentTeacherId,
+myClasses: [
+{ classId: "cls_1", className: "3학년 2반", grade: "3학년", teacherName: "김선생님" },
+{ classId: "cls_2", className: "3학년 3반", grade: "3학년", teacherName: "김선생님" }
+],
+selectedClass: { classId: targetClassId || "cls_1", className: "3학년 2반", teacherName: "김선생님" },
+settings: { semester: "2025학년도 1학기" },
+students: [
+{ number: 1, name: "강민준", gender: "남", submitted: true },
+{ number: 2, name: "김도윤", gender: "남", submitted: true },
+{ number: 3, name: "김서아", gender: "여", submitted: true },
+{ number: 4, name: "김예은", gender: "여", submitted: false }
+],
+questions: [
+{ id: "q_emotional", category: "정서적 지지", title: "마음이 편안하고 따뜻해지는 친구", description: "편안한 친구", type: "friend_select", maxSelect: 3, required: true }
+],
+responses: [
+{ timestamp: "2025-03-20 10:15", name: "강민준", answers: { q_emotional: ["김도윤"] } }
+],
+analysis: {
+totalStudents: 4,
+avgInDegree: "1.0",
+density: "0.083",
+mutualPairs: [],
+edges: [{ from: "강민준", to: "김도윤", qId: "q_emotional", category: "정서", isUncomfortable: false }],
+studentProfiles: [
+{ name: "강민준", number: 1, inDegree: 0, uncomfortableCount: 0, sociometryType: "보통아 (Average)" },
+{ name: "김도윤", number: 2, inDegree: 1, uncomfortableCount: 0, sociometryType: "보통아 (Average)" }
+]
+}
+};
+}
+</script>
+</body>
+</html>
