@@ -6,7 +6,9 @@
 <script src="js/config.js"></script>
 <script src="js/gas-bridge.js"></script>
 <title>우리 반 마음 잇기 - 모두의 학급 관계망</title>
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<link rel="stylesheet" href="css/mobile.css">
+<script src="js/mobile.js" defer></script>
 <!-- Tailwind CSS & FontAwesome -->
 <script src="https://cdn.tailwindcss.com"></script>
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
@@ -76,26 +78,28 @@ transform: translateY(-2px) scale(1.04);
 <div class="absolute -bottom-20 left-1/4 w-80 h-80 rounded-full bg-gradient-to-tr from-orange-200/30 to-yellow-100/50 blur-3xl animate-float" style="animation-delay: 1s;"></div>
 </div>
 <!-- Top Navigation Header -->
-<header class="max-w-4xl mx-auto px-4 pt-6 pb-2 flex items-center justify-between">
-<div class="flex items-center space-x-3">
-<div class="w-11 h-11 rounded-2xl bg-gradient-to-br from-orange-400 to-rose-400 flex items-center justify-center text-white shadow-md shadow-orange-300/40 animate-pulse-soft">
+<header class="stu-hdr max-w-4xl mx-auto px-4 pt-6 pb-2 flex items-center justify-between">
+<div class="flex items-center space-x-3 min-w-0">
+<div class="shrink-0 w-11 h-11 rounded-2xl bg-gradient-to-br from-orange-400 to-rose-400 flex items-center justify-center text-white shadow-md shadow-orange-300/40 animate-pulse-soft">
 <i class="fa-solid fa-heart text-xl"></i>
 </div>
+<div class="min-w-0">
 <div>
-<div class="flex items-center gap-1.5 mb-0.5">
+<div class="flex flex-wrap items-center gap-1.5 mb-0.5">
 <span class="text-xs font-bold text-orange-600 tracking-wide px-2.5 py-0.5 rounded-full bg-orange-100/80 inline-block" id="headerSemester">2025학년도 1학기</span>
 <span class="text-xs font-bold text-rose-600 px-2 py-0.5 rounded-full bg-rose-100/80 inline-block" id="headerCurrentClassBadge">우리 학급</span>
 </div>
-<h1 class="text-lg md:text-xl font-bold text-gray-800" id="headerTitle">모두의 학급 관계망</h1>
+<h1 class="text-lg md:text-xl font-bold text-gray-800 break-keep" id="headerTitle">모두의 학급 관계망</h1>
+</div>
 </div>
 </div>
 <!-- Top Action Buttons -->
-<div class="flex items-center space-x-2">
-<button type="button" onclick="openLoginModal('teacher')" class="px-3.5 py-1.5 text-xs md:text-sm font-semibold rounded-xl bg-white/90 hover:bg-white text-gray-700 shadow-sm hover:shadow transition border border-orange-200 flex items-center gap-1.5">
+<div class="shrink-0 flex items-center space-x-2">
+<button type="button" onclick="openLoginModal('teacher')" title="선생님 교무실" aria-label="선생님 교무실" class="px-3 sm:px-3.5 min-h-[38px] sm:min-h-0 py-1.5 text-xs md:text-sm font-semibold rounded-xl bg-white/90 hover:bg-white text-gray-700 shadow-sm hover:shadow transition border border-orange-200 flex items-center gap-1.5">
 <i class="fa-solid fa-chalkboard-user text-orange-500"></i>
-<span>선생님 교무실</span>
+<span class="sm:hidden">교무실</span><span class="hidden sm:inline">선생님 교무실</span>
 </button>
-<button type="button" onclick="openLoginModal('super')" class="p-2 text-xs md:text-sm rounded-xl bg-white/90 hover:bg-white text-gray-500 hover:text-purple-600 shadow-sm transition border border-purple-200" title="슈퍼 관리자 (AI 설정)">
+<button type="button" onclick="openLoginModal('super')" aria-label="슈퍼 관리자" class="m-icon-btn p-2 text-xs md:text-sm rounded-xl bg-white/90 hover:bg-white text-gray-500 hover:text-purple-600 shadow-sm transition border border-purple-200" title="슈퍼 관리자 (AI 설정)">
 <i class="fa-solid fa-gear"></i>
 </button>
 </div>
@@ -201,7 +205,7 @@ transform: translateY(-2px) scale(1.04);
 <div id="questionCardBox" class="glass-card rounded-3xl p-6 md:p-8 border border-white/70 shadow-lg min-h-[360px] flex flex-col justify-between animate-pop-in">
 <div id="questionDynamicArea"></div>
 <!-- Navigation Action Bar -->
-<div class="flex items-center justify-between pt-6 mt-6 border-t border-orange-100/80">
+<div class="m-sticky-nav flex items-center justify-between pt-6 mt-6 border-t border-orange-100/80">
 <button type="button" id="btnPrevStep" onclick="goPrevQuestion()" class="px-4 py-2.5 rounded-xl border border-gray-200 bg-white/80 hover:bg-white text-gray-600 text-sm font-semibold transition flex items-center gap-1.5 shadow-sm">
 <i class="fa-solid fa-chevron-left text-xs"></i>
 <span>이전 문항</span>
@@ -515,7 +519,7 @@ ${appState.students
 <span>한 번에 쏙! [${escapeHtml(appState.selectedClass.className)}] 친구 버블:</span>
 <span class="text-[11px] text-orange-600">터치하여 선택/해제</span>
 </div>
-<div class="flex flex-wrap gap-1.5 max-h-44 overflow-y-auto no-scrollbar p-1">
+<div class="m-bubbles flex flex-wrap gap-1.5 max-h-44 overflow-y-auto no-scrollbar p-1">
 ${appState.students
 .filter(s => s.name !== appState.currentStudent.name)
 .map(s => {

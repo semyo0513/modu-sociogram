@@ -1,0 +1,211 @@
+/* =====================================================================
+ * 모두의 학급 관계망 · 모바일 최적화 스타일 (모든 화면 공통)
+ * ---------------------------------------------------------------------
+ * - 데스크톱 화면은 그대로 두고, 폭 639px 이하(휴대폰)에서만 적용합니다.
+ * - Tailwind CDN 이 나중에 스타일을 넣기 때문에, 겹치는 부분은
+ *   !important 로 우선순위를 확보합니다.
+ * - 짝꿍 스크립트: js/mobile.js (표 카드 라벨, 탭 위치, 상단 고정 높이)
+ * ===================================================================== */
+
+/* ---------- 0. 공통 (모든 폭) ---------- */
+html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
+body { -webkit-tap-highlight-color: rgba(255, 120, 73, 0.12); }
+button, a, select, label { touch-action: manipulation; } /* 두 번 탭 확대 지연 제거 */
+
+/* 아이폰 노치·홈 바 영역 피하기 */
+body {
+  padding-left: env(safe-area-inset-left);
+  padding-right: env(safe-area-inset-right);
+  padding-bottom: env(safe-area-inset-bottom);
+}
+
+/* 가로 스크롤 줄(탭·필터 칩): 스크롤바 숨김 + 스냅 */
+.m-scroll-x {
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+  scrollbar-width: none;
+  scroll-snap-type: x proximity;
+}
+.m-scroll-x::-webkit-scrollbar { display: none; }
+.m-scroll-x > * { scroll-snap-align: start; flex-shrink: 0; }
+
+/* ---------- 1. 관리자 화면 상단 바 (그리드 배치) ----------
+ * 데스크톱: [아이콘][제목      ][버튼들]
+ *           [아이콘][학급 선택 ][버튼들]
+ * 휴대폰  : [아이콘][제목][버튼들]
+ *           [학급 선택 ─────────────]
+ */
+.adm-hdr {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  grid-template-areas:
+    "logo title actions"
+    "logo switch actions";
+  column-gap: 12px;
+  row-gap: 2px;
+  align-items: center;
+}
+.adm-hdr .hdr-logo    { grid-area: logo; }
+.adm-hdr .hdr-title   { grid-area: title; min-width: 0; align-self: end; }
+.adm-hdr .hdr-switch  { grid-area: switch; min-width: 0; align-self: start; }
+.adm-hdr .hdr-actions { grid-area: actions; }
+
+/* ---------- 2. 휴대폰 (639px 이하) ---------- */
+@media (max-width: 639px) {
+
+  /* iOS 는 16px 미만 입력창을 누르면 화면을 확대합니다 → 16px 로 고정 */
+  input:not([type="checkbox"]):not([type="radio"]),
+  select,
+  textarea { font-size: 16px !important; }
+
+  /* --- 2-1. 관리자 상단 바 --- */
+  .adm-hdr {
+    grid-template-areas:
+      "logo title actions"
+      "switch switch switch";
+    row-gap: 8px;
+    padding-top: 10px;
+    padding-bottom: 8px;
+  }
+  .adm-hdr .hdr-title, .adm-hdr .hdr-switch { align-self: center; }
+  .adm-hdr .hdr-switch select {
+    flex: 1 1 auto;
+    min-width: 0;
+    height: 38px;
+    padding: 0 10px !important;
+    border-radius: 12px !important;
+  }
+  /* 아이콘만 남긴 버튼: 손가락 크기(38px) 확보 */
+  .m-icon-btn {
+    width: 38px; height: 38px;
+    padding: 0 !important;
+    display: inline-flex !important;
+    align-items: center; justify-content: center;
+    border-radius: 12px !important;
+    font-size: 15px !important;
+  }
+
+  /* 상단 영역이 너무 커지지 않게: 스크롤하면 위쪽 줄은 사라지고 탭만 남김
+   * (top 값은 js/mobile.js 가 실제 높이로 계산해 넣습니다) */
+  header[data-sticky-tabs] { transition: none; }
+
+  /* 탭 줄: 좌우 여백 줄이고 오른쪽 끝을 흐리게 해서 '더 있음'을 알림 */
+  .m-tabs {
+    padding-left: 12px !important;
+    padding-right: 12px !important;
+    gap: 6px;
+    -webkit-mask-image: linear-gradient(to right, #000 88%, transparent);
+            mask-image: linear-gradient(to right, #000 88%, transparent);
+  }
+  .m-tabs .tab-btn { padding: 8px 12px !important; min-height: 38px; }
+
+  /* --- 2-2. 본문 여백·카드 --- */
+  main { padding-left: 12px !important; padding-right: 12px !important; padding-top: 14px !important; }
+  .m-card { padding: 16px !important; border-radius: 20px !important; }
+
+  /* 요약 카드 4개: 2열 유지, 안쪽 크기 줄이기 */
+  #summaryBar { gap: 10px !important; margin-bottom: 14px !important; }
+  #summaryBar > div { padding: 12px !important; border-radius: 16px !important; }
+  #summaryBar > div > div:last-child { width: 34px !important; height: 34px !important; font-size: 15px !important; border-radius: 10px !important; }
+  #summaryBar .text-xl { font-size: 1.15rem !important; line-height: 1.5rem !important; }
+  #summaryBar .text-xs { font-size: 11px !important; }
+
+  /* --- 2-3. 관계망 --- */
+  .m-filters {
+    flex-wrap: nowrap !important;
+    margin-left: -16px; margin-right: -16px;
+    padding: 2px 16px;
+    -webkit-mask-image: linear-gradient(to right, #000 90%, transparent);
+            mask-image: linear-gradient(to right, #000 90%, transparent);
+  }
+  .m-filters > button { min-height: 36px; white-space: nowrap; }
+  #network-container { height: 62vh !important; min-height: 340px; max-height: 520px; }
+  .m-legend { font-size: 10px !important; padding: 6px 8px !important; left: 8px !important; bottom: 8px !important; }
+  .m-legend .m-legend-title { display: none; }
+  #studentDetailPanel { scroll-margin-top: 64px; }
+
+  /* 버튼 묶음(제목 옆 버튼들): 꽉 차게 나눠 배치 */
+  .m-actions { width: 100%; flex-wrap: wrap; }
+  .m-actions > button, .m-actions > div { flex: 1 1 auto; justify-content: center; min-height: 40px; }
+
+  /* --- 2-4. 표 → 카드 (js/mobile.js 가 칸마다 data-label 을 붙임) --- */
+  .m-table-wrap { border: 0 !important; overflow: visible !important; }
+  table.m-cards thead { display: none; }
+  table.m-cards, table.m-cards tbody, table.m-cards tr, table.m-cards td { display: block; width: 100%; }
+  table.m-cards tbody { border: 0 !important; }
+  table.m-cards tr {
+    background: #fff;
+    border: 1px solid #E2E8F0 !important;
+    border-radius: 16px;
+    padding: 6px 14px;
+    margin-bottom: 10px;
+    box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
+  }
+  table.m-cards td {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 14px;
+    padding: 7px 0 !important;
+    text-align: right !important;
+    max-width: none !important;
+    white-space: normal !important;
+    overflow: visible !important;
+    text-overflow: clip !important;
+    word-break: keep-all;
+    overflow-wrap: anywhere;
+    font-size: 13px;
+  }
+  table.m-cards td + td { border-top: 1px dashed #EEF2F7; }
+  table.m-cards td[data-label]::before {
+    content: attr(data-label);
+    flex-shrink: 0;
+    text-align: left;
+    font-size: 12px;
+    font-weight: 700;
+    color: #94A3B8;
+  }
+  table.m-cards td[colspan] { justify-content: center; text-align: center !important; }
+  table.m-cards td[colspan]::before { content: none; }
+  table.m-cards td button { min-width: 36px; min-height: 36px; }
+
+  /* --- 2-5. 팝업 창: 아래에서 올라오는 시트 모양 --- */
+  .fixed.inset-0.z-50 { align-items: flex-end !important; padding: 0 !important; }
+  .fixed.inset-0.z-50 > div {
+    max-width: 100% !important;
+    width: 100% !important;
+    border-radius: 24px 24px 0 0 !important;
+    max-height: 88vh;
+    overflow-y: auto;
+    padding-bottom: calc(20px + env(safe-area-inset-bottom)) !important;
+  }
+  .fixed.inset-0.z-50 button { min-height: 42px; }
+  .fixed.inset-0.z-50 .flex.justify-end > button { flex: 1 1 0; }
+
+  /* --- 2-6. 학생 설문 화면 --- */
+  .stu-hdr { padding-top: 14px !important; gap: 8px; }
+  .stu-hdr h1 { font-size: 1.05rem !important; line-height: 1.35rem !important; }
+  .tag-chip { padding: 8px 12px !important; font-size: 14px !important; min-height: 40px; }
+  .tag-chip:hover { transform: none; }
+  .m-bubbles { max-height: 18rem !important; }
+  /* 다음/이전 버튼: 화면 아래에 붙여서 친구가 많아도 바로 누를 수 있게 */
+  .m-sticky-nav {
+    position: sticky;
+    bottom: 0;
+    z-index: 5;
+    margin-left: -20px; margin-right: -20px; margin-bottom: -20px;
+    padding: 12px 16px calc(12px + env(safe-area-inset-bottom)) !important;
+    background: rgba(255, 255, 255, 0.96);
+    backdrop-filter: blur(10px);
+    -webkit-backdrop-filter: blur(10px);
+    border-radius: 0 0 24px 24px;
+    gap: 10px;
+  }
+  .m-sticky-nav > button { min-height: 46px; }
+  .m-sticky-nav > #btnNextStep { flex: 1 1 auto; justify-content: center; }
+  #questionCardBox { min-height: 0 !important; padding: 20px !important; }
+  #stepLogin { padding: 20px !important; }
+
+  /* --- 2-7. 로그인 화면 --- */
+  .auth-tab { font-size: 13px; min-height: 44px; }
+}

@@ -6,7 +6,9 @@
 <script src="js/config.js"></script>
 <script src="js/gas-bridge.js"></script>
 <title>슈퍼 관리자 - 학급 관계망 AI 허브 & 교사 통합 관리</title>
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<link rel="stylesheet" href="css/mobile.css">
+<script src="js/mobile.js" defer></script>
 <!-- Tailwind CSS & FontAwesome -->
 <script src="https://cdn.tailwindcss.com"></script>
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
@@ -52,30 +54,30 @@ margin-bottom: 0.5rem;
 <body class="text-slate-800 antialiased min-h-screen flex flex-col bg-slate-50">
 <!-- Header -->
 <header class="bg-white border-b border-slate-200 sticky top-0 z-40 shadow-xs">
-<div class="max-w-6xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between">
-<div class="flex items-center space-x-3">
-<div class="w-10 h-10 rounded-2xl bg-gradient-to-tr from-purple-600 to-indigo-500 text-white flex items-center justify-center shadow-md shadow-purple-200">
+<div class="max-w-6xl mx-auto px-3 sm:px-6 py-2 sm:py-0 sm:h-16 flex items-center justify-between gap-2">
+<div class="flex items-center space-x-3 min-w-0">
+<div class="shrink-0 w-10 h-10 rounded-2xl bg-gradient-to-tr from-purple-600 to-indigo-500 text-white flex items-center justify-center shadow-md shadow-purple-200">
 <i class="fa-solid fa-wand-magic-sparkles text-lg"></i>
 </div>
-<div>
-<div class="flex items-center gap-2">
-<h1 class="text-base sm:text-lg font-bold text-slate-800 heading-font">학급 관계망 AI 허브</h1>
-<span class="px-2 py-0.5 rounded-full text-xs font-semibold bg-purple-100 text-purple-700">Super Admin</span>
+<div class="min-w-0">
+<div class="flex items-center gap-2 min-w-0">
+<h1 class="text-base sm:text-lg font-bold text-slate-800 heading-font truncate">학급 관계망 AI 허브</h1>
+<span class="hidden sm:inline px-2 py-0.5 rounded-full text-xs font-semibold bg-purple-100 text-purple-700">Super Admin</span>
 </div>
-<div class="flex items-center gap-1.5 text-xs text-slate-400">
-<span>대상 학급:</span>
-<select id="superClassSelect" class="bg-purple-50 border border-purple-200 rounded-lg px-2 py-0.5 text-xs font-bold text-purple-700 focus:outline-none" onchange="onSuperClassSwitch(this.value)">
+<div class="flex items-center gap-1.5 text-xs text-slate-400 mt-0.5">
+<span class="hidden sm:inline">대상 학급:</span>
+<select id="superClassSelect" aria-label="대상 학급" class="max-w-[11rem] sm:max-w-none bg-purple-50 border border-purple-200 rounded-lg px-2 py-0.5 text-xs font-bold text-purple-700 focus:outline-none" onchange="onSuperClassSwitch(this.value)">
 <!-- Populated by JS -->
 </select>
 </div>
 </div>
 </div>
-<div class="flex items-center space-x-2">
-<button onclick="safeNavigate('student')" class="px-3 py-1.5 text-xs font-semibold rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 transition">
-학생 설문 화면
+<div class="shrink-0 flex items-center gap-1.5 sm:gap-2">
+<button onclick="safeNavigate('student')" title="학생 설문 화면" aria-label="학생 설문 화면" class="m-icon-btn px-3 py-1.5 text-xs font-semibold rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 transition">
+<i class="fa-solid fa-arrow-up-right-from-square sm:hidden"></i><span class="hidden sm:inline">학생 설문 화면</span>
 </button>
-<button onclick="handleLogout()" class="px-3 py-1.5 text-xs font-semibold rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-600 transition border border-rose-200">
-로그아웃
+<button onclick="handleLogout()" title="로그아웃" aria-label="로그아웃" class="m-icon-btn px-3 py-1.5 text-xs font-semibold rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-600 transition border border-rose-200">
+<i class="fa-solid fa-arrow-right-from-bracket sm:hidden"></i><span class="hidden sm:inline">로그아웃</span>
 </button>
 </div>
 </div>
@@ -92,7 +94,7 @@ margin-bottom: 0.5rem;
 </div>
 <div id="superContent" class="hidden space-y-6">
 <!-- Section 1: Registered Teachers Management Table -->
-<section class="bg-white rounded-3xl p-6 border border-slate-200/90 shadow-sm">
+<section class="m-card bg-white rounded-3xl p-6 border border-slate-200/90 shadow-sm">
 <div class="flex items-center justify-between pb-4 border-b border-slate-100 mb-4">
 <div>
 <h2 class="text-base font-bold text-slate-800 heading-font flex items-center gap-2">
@@ -102,8 +104,8 @@ margin-bottom: 0.5rem;
 <p class="text-xs text-slate-400 mt-0.5">각 교사는 오직 본인이 등록한 학급만 조회하고 관리할 수 있습니다.</p>
 </div>
 </div>
-<div class="overflow-x-auto rounded-2xl border border-slate-200">
-<table class="w-full text-left text-xs text-slate-600">
+<div class="m-table-wrap overflow-x-auto rounded-2xl border border-slate-200">
+<table class="m-cards w-full text-left text-xs text-slate-600">
 <thead class="bg-slate-50 text-slate-500 font-bold border-b border-slate-200">
 <tr>
 <th class="px-4 py-3">교사 성함</th>
@@ -118,7 +120,7 @@ margin-bottom: 0.5rem;
 </div>
 </section>
 <!-- Section 2: Gemini API Key Setting Card -->
-<section class="bg-white rounded-3xl p-6 border border-slate-200/90 shadow-sm">
+<section class="m-card bg-white rounded-3xl p-6 border border-slate-200/90 shadow-sm">
 <div class="flex items-start justify-between gap-4 pb-4 border-b border-slate-100 mb-4">
 <div>
 <h2 class="text-base font-bold text-slate-800 heading-font flex items-center gap-2">
@@ -152,7 +154,7 @@ margin-bottom: 0.5rem;
 </div>
 </section>
 <!-- Section 3: AI Automated Analysis & Live Result -->
-<section class="bg-white rounded-3xl p-6 border border-slate-200/90 shadow-sm">
+<section class="m-card bg-white rounded-3xl p-6 border border-slate-200/90 shadow-sm">
 <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-slate-100 mb-4">
 <div>
 <h2 class="text-base font-bold text-slate-800 heading-font flex items-center gap-2">
@@ -180,12 +182,11 @@ margin-bottom: 0.5rem;
 <p class="text-xs font-bold text-slate-700">Gemini AI가 학급 사회망 및 심리 지표를 분석 중입니다...</p>
 <p class="text-[11px] text-slate-400 mt-1">보통 5~10초 정도 소요됩니다.</p>
 </div>
-</div>
 <div id="aiResultContent" class="hidden prose-ai text-xs"></div>
 </div>
 </section>
 <!-- Section 4: Personal AI Prompt Extractor -->
-<section class="bg-white rounded-3xl p-6 border border-slate-200/90 shadow-sm">
+<section class="m-card bg-white rounded-3xl p-6 border border-slate-200/90 shadow-sm">
 <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-slate-100 mb-4">
 <div>
 <h2 class="text-base font-bold text-slate-800 heading-font flex items-center gap-2">
@@ -213,7 +214,7 @@ margin-bottom: 0.5rem;
 </div>
 </section>
 <!-- Section 5: Super Settings -->
-<section class="bg-white rounded-3xl p-6 border border-slate-200/90 shadow-sm">
+<section class="m-card bg-white rounded-3xl p-6 border border-slate-200/90 shadow-sm">
 <div class="pb-4 border-b border-slate-100 mb-4">
 <h2 class="text-base font-bold text-slate-800 heading-font flex items-center gap-2">
 <i class="fa-solid fa-lock text-slate-600"></i>
